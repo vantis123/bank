@@ -1,29 +1,21 @@
-<div align="center">
-
 # Bank
 
 **AI-powered credit analysis tool for credit professionals.**
 
-Logs into MyFreeScoreNow, IdentityIQ, FreezeCard, or SmartCredit. Pulls the report. Grades it per bureau across 9 criteria. Detects which credit-builder account types are present or missing. Returns a luxury PDF with a clear action plan.
-
-[![Bank dashboard](docs/screenshots/dashboard-form.png)](docs/screenshots/dashboard-form.png)
-
-*The Bank dashboard. Local-first. Branded. No SaaS account required.*
-
-</div>
-
----
+Bank logs into MyFreeScoreNow, IdentityIQ, FreezeCard, or SmartCredit, pulls the full 3-bureau report, grades it per bureau across 9 funding criteria, detects which credit-builder account types are present or missing, and returns a branded PDF with a clear action plan. Everything runs locally — no cloud, no SaaS account, no data leaves your machine.
 
 ## Why Bank exists
 
 Most credit pros eyeball a credit report and guess at what to do next. That works until you scale. Bank standardizes the call:
 
-- Same 9 criteria, every client, every time
-- Per-bureau grading (your lowest score across bureaus matters most)
-- See which credit builders your report is missing and what to add next
-- Luxury PDF you hand over instead of a screenshot
+- **Same 9 criteria, every client, every time** — no more gut calls
+- **Per-bureau grading** — your lowest score across bureaus matters most
+- **Credit-builder detection** — see which account types your report is missing and what to add next
+- **Branded PDF** — hand over a professional document instead of a screenshot
 
-### Supported platforms
+Two ways to use it. **Same engine.** Pick the door that fits how you work.
+
+## Supported platforms
 
 | Platform | Dashboard value | MCP value | Notes |
 |---|---|---|---|
@@ -33,10 +25,6 @@ Most credit pros eyeball a credit report and guess at what to do next. That work
 | SmartCredit | `smartcredit` | `smartcredit` | Same ConsumerDirect engine as FSN |
 
 All four platforms produce the same typed `CreditReport`, score against the same 9 criteria, and render the same branded PDF.
-
-Two ways to use it. **Same engine.** Pick the door that fits how you work.
-
----
 
 ## Quick start
 
@@ -91,9 +79,7 @@ Just open the `bank-main` folder and double-click `Run Bank.command` (Mac) or `R
 
 Want to verify Bank is working? Click **"Try with sample report"** on the dashboard to run the full pipeline on a built-in synthetic credit report. This generates a PDF so you can see the scorecard and layout before pulling a live report.
 
----
-
-## Door 2 — MCP server (for Claude Code, Cursor, etc.)
+## MCP server (for Claude Code, Cursor, etc.)
 
 Bank exposes 6 tools any MCP-compatible AI client can call. Add this to your `~/.claude/mcp.json` (or your client's equivalent):
 
@@ -114,18 +100,16 @@ Restart your AI client. Then prompt:
 >
 > Also works with IdentityIQ, FreezeCard, and SmartCredit — just name the platform in your prompt.
 
-Claude calls `bank_run_full` automatically. ~60 seconds later it responds with the verdict + a path to the PDF.
+The AI calls `bank_run_full` automatically. ~60 seconds later it responds with the verdict and a path to the PDF.
 
 | Tool | What it does |
 |---|---|
 | `bank_capture` | Login + scrape FSN/IIQ/FreezeCard/SmartCredit → raw report text |
 | `bank_parse` | Text → typed CreditReport JSON (auto-detects FSN/IIQ/SmartCredit/FreezeCard) |
 | `bank_score` | CreditReport → Scorecard with 9-criterion verdict |
-| `bank_render` | CreditReport + Scorecard + client info → luxury PDF |
+| `bank_render` | CreditReport + Scorecard + client info → branded PDF |
 | `bank_run_full` | One call: capture → parse → score → render |
 | `bank_freeze_status` | Check bureau freeze/lock status via SmartCredit |
-
----
 
 ## The 9 funding criteria
 
@@ -141,16 +125,6 @@ Each criterion is graded **per bureau**. Any FAIL → *Refer to Credit Repair*. 
 8. Has a credit card with $5K+ limit
 9. Has a credit card with $10K+ limit (AU acceptable)
 
----
-
-## What runs locally
-
-**Everything.** Bank doesn't phone home, doesn't upload reports, doesn't store credentials. Captured text and rendered PDFs live in `~/.bank/` on your machine. Delete that folder to wipe everything.
-
-The dashboard runs on `localhost:7878`. The MCP server runs over stdio. No cloud, no account, no subscription.
-
----
-
 ## What's in this repo
 
 ```
@@ -162,18 +136,23 @@ bank/
 │   ├── parsers/           FSN/IIQ/SmartCredit/FreezeCard → typed CreditReport
 │   ├── playwright-flows/  Login + capture for all 4 platforms (headed by default)
 │   ├── funding-rules/     9-criterion scorecard engine
-│   └── pdf-renderer/      Luxury Arvantis-branded PDF
+│   └── pdf-renderer/      Branded PDF generator
 ├── INSTALL.md             Tester-friendly install guide
 └── Run Bank.command       Mac one-click launcher
 ```
 
----
+## Design decisions
 
-## Built by Arvantis Tech
+- **Local-first, no cloud** — Bank doesn't phone home, doesn't upload reports, doesn't store credentials. Captured text and rendered PDFs live in `~/.bank/` on your machine. Delete that folder to wipe everything
+- **Headed browser by default** — Playwright runs visible so you can watch the login flow and debug if a site changes its layout
+- **Rules-based scoring, not LLM** — The 9 criteria are deterministic. No API keys, no prompt variance, no hallucinated grades
+- **Same engine, two doors** — Dashboard for humans, MCP server for AI agents. One set of parsers, one scorecard, one renderer
+- **All four platforms normalized** — FSN, IIQ, FreezeCard, and SmartCredit all parse into the same `CreditReport` type, so downstream code never branches on platform
 
-Bank is part of a growing portfolio of open-source AI tools for credit professionals.
+## License
 
-- [app.arvantistech.com](https://app.arvantistech.com)
-- More tools shipping soon — watch this profile
+MIT
 
-MIT License. See [LICENSE](LICENSE).
+## Built by
+
+[Arvantis Tech](https://github.com/vantis123) — AI tools for credit professionals.
