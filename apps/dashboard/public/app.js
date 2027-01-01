@@ -80,6 +80,39 @@
     }
   });
 
+  const demoBtn = document.getElementById('demoBtn');
+  demoBtn?.addEventListener('click', async () => {
+    show(statusCard);
+    try {
+      const resp = await fetch('/api/demo', { method: 'POST' });
+      const json = await resp.json();
+      if (!json.ok) {
+        errorBody.textContent = json.error || 'Demo failed.';
+        show(errorCard);
+        return;
+      }
+      headlineEl.textContent = json.verdictHeadline || 'Report ready';
+      subtextEl.textContent = json.verdictSubtext || '';
+      verdictPill.className = `verdict-pill ${json.verdict || ''}`;
+      verdictPill.textContent = json.fundingRange || json.verdict;
+      const negText = json.accountsNegative > 0 ? `${json.accountsNegative} negative` : 'No negatives';
+      statsEl.innerHTML = `
+        <div class="stat"><div class="stat-num">${json.scores?.equifax ?? '—'}</div><div class="stat-label">Equifax</div></div>
+        <div class="stat"><div class="stat-num">${json.scores?.experian ?? '—'}</div><div class="stat-label">Experian</div></div>
+        <div class="stat"><div class="stat-num">${json.scores?.transunion ?? '—'}</div><div class="stat-label">TransUnion</div></div>
+        <div class="stat"><div class="stat-num">${json.accountsTotal ?? 0}</div><div class="stat-label">${negText}</div></div>
+      `;
+      pdfFrame.src = json.pdfUrl;
+      downloadBtn.href = json.pdfUrl;
+      downloadBtn.download = json.pdfUrl.split('/').pop();
+      openBtn.href = json.pdfUrl;
+      show(resultCard);
+    } catch (err) {
+      errorBody.textContent = err && err.message ? err.message : String(err);
+      show(errorCard);
+    }
+  });
+
   resetBtn?.addEventListener('click', () => show(formCard));
   errorReset?.addEventListener('click', () => show(formCard));
 })();

@@ -14,7 +14,9 @@
     "mcp": "npm run start --workspace=@bank/mcp-server",
     "postinstall": "playwright install chromium",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "demo": "npm run start --workspace=@bank/dashboard",
+    "e2e:sample": "npm run e2e:sample --workspace=@bank/pdf-renderer"
   },
   "engines": {
     "node": ">=20"

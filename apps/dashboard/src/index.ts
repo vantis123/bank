@@ -11,7 +11,7 @@
 import express from "express";
 import { resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir } from "node:fs/promises";
+import { readFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 
 import { parseFSNAny, parseIIQ, parseSmartCredit, looksLikeSmartCredit3B, isFSNPdfFormat, extractPdfPositionedItems } from "@bank/parsers";
@@ -35,6 +35,50 @@ app.use(express.static(PUBLIC_DIR));
 
 // Serve generated PDFs (and any artifacts in REPORTS_DIR) — read-only.
 app.use("/reports", express.static(REPORTS_DIR));
+
+const SAMPLE_FIXTURE = resolve(__dirname, "..", "..", "..", "packages", "parsers", "fixtures", "fsn-sample.txt");
+
+app.post("/api/demo", async (_req, res) => {
+  try {
+    await mkdir(REPORTS_DIR, { recursive: true });
+    const text = await readFile(SAMPLE_FIXTURE, "utf8");
+    const report = parseFSNAny(text);
+    const scorecard = computeScorecard(report);
+    const fileName = `demo-bank-report-${Date.now()}.pdf`;
+    const outPath = resolve(REPORTS_DIR, fileName);
+
+    await renderBankPdf({
+      report,
+      scorecard,
+      client: {
+        name: "Sample Client",
+        preparer: "Your Name",
+        phone: "(555) 555-5555",
+        email: "you@example.com",
+      },
+      outputPath: outPath,
+    });
+
+    return res.json({
+      ok: true,
+      pdfUrl: `/reports/${fileName}`,
+      pdfPath: outPath,
+      verdict: scorecard.verdict,
+      verdictHeadline: scorecard.verdictHeadline,
+      verdictSubtext: scorecard.verdictSubtext,
+      fundingRange: scorecard.fundingRange,
+      passCount: scorecard.passCount,
+      failCount: scorecard.failCount,
+      mixedCount: scorecard.mixedCount,
+      accountsTotal: report.accounts.length,
+      accountsNegative: report.accounts.filter((a) => a.isNegative).length,
+      scores: report.scores,
+      captureSource: "synthetic-fixture",
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, stage: "demo", error: (err as Error).message });
+  }
+});
 
 interface RunBody {
   platform: "fsn" | "iiq" | "smartcredit" | "freezecard";
