@@ -58,6 +58,9 @@ function registerHelpersOnce() {
     if (!status) return "Unknown";
     return status.charAt(0).toUpperCase() + status.slice(1);
   });
+  Handlebars.registerHelper("hasItems", (arr: unknown) =>
+    Array.isArray(arr) && arr.length > 0
+  );
   helpersRegistered = true;
 }
 
@@ -119,30 +122,24 @@ function buildViewModel(opts: RenderOptions, logoPath: string) {
   const verdictHeadlineHtml = formatVerdictHeadline(scorecard);
 
   const negatives = report.accounts.filter((a) => a.isNegative);
-  const negativesList = negatives.map((a) => ({
-    creditor: a.creditor,
-    categoryLabel: humanCategory(a.category),
-  }));
-  const negativesDetailed = negatives
-    .slice(0, MAX_NEG_DETAILED)
-    .map((a) => negativeCard(a));
-
-  const positives = buildPositives(report);
   const hasNegatives = negatives.length > 0;
   const hasInquiries = report.inquiries.length > 0;
-  const inquiriesList = report.inquiries.map((i) => ({
-    date: i.date,
-    creditor: i.creditor,
-    bureau: capitalize(i.bureau),
-  }));
 
-  const negOrInqPages = (hasNegatives || hasInquiries) ? 1 : 0;
+  const negativePages = (hasNegatives || hasInquiries)
+    ? buildNegativePages(negatives, report.inquiries)
+    : [];
+
+  const positives = buildPositives(report);
+  const negPageCount = negativePages.length;
   const strengthsPages = positives.pages.length;
-  const pageTotal = 3 + negOrInqPages + strengthsPages;
-  const strengthsSectionNum = negOrInqPages ? "04" : "03";
-  const strengthsStartPage = 3 + negOrInqPages + 1;
+  const pageTotal = 3 + negPageCount + strengthsPages;
+  const strengthsSectionNum = negPageCount > 0 ? "04" : "03";
+  const strengthsStartPage = 3 + negPageCount + 1;
 
-  // Stamp each positives page with its absolute page number so the footer is correct.
+  negativePages.forEach((p, idx) => {
+    (p as any).pageNum = 4 + idx;
+  });
+
   positives.pages.forEach((p, idx) => {
     (p as any).pageNum = strengthsStartPage + idx;
   });
@@ -166,11 +163,9 @@ function buildViewModel(opts: RenderOptions, logoPath: string) {
     criteria: scorecard.criteria,
     hasNegatives,
     negativeCount: negatives.length,
-    negativesList,
-    negativesDetailed,
     hasInquiries,
-    inquiriesList,
     inquiryCount: report.inquiries.length,
+    negativePages,
     positives,
     strengthsSectionNum,
     pageTotal,
@@ -194,11 +189,13 @@ function formatVerdictHeadline(s: Scorecard): string {
   return "<strong>Ideal Profile</strong> · Max Funding";
 }
 
-const MAX_NEG_DETAILED = 4;
+const NEG_FIRST_PAGE_CARDS = 3;
+const NEG_CONT_PAGE_CARDS = 4;
+const INQ_PER_PAGE = 25;
 
 function negativeCard(a: Account) {
   return {
-    creditor: a.creditor,
+    creditor: creditorDisplayName(a),
     categoryLabel: humanCategory(a.category),
     cells: {
       reported: bureauValues(a, (d) => (d ? "Yes" : "No")),
@@ -210,6 +207,134 @@ function negativeCard(a: Account) {
       dateOpened: bureauValues(a, (d) => d?.dateOpened ?? "—"),
     },
   };
+}
+
+function creditorDisplayName(a: Account): string {
+  if (a.creditor && !/^\d[\d*]+$/.test(a.creditor.trim())) return a.creditor;
+  for (const b of BUREAU_KEYS) {
+    if (a.bureaus[b]) return `Unnamed account (${capitalize(b)})`;
+  }
+  return "Unnamed account";
+}
+
+interface NegPage {
+  cards: ReturnType<typeof negativeCard>[];
+  inquiries: Array<{ date: string; creditor: string; bureau: string }>;
+  showSummary: boolean;
+  negList: Array<{ creditor: string; categoryLabel: string }>;
+  showInquiryHeader: boolean;
+  isFirst: boolean;
+  isLast: boolean;
+}
+
+function buildNegativePages(
+  negatives: Account[],
+  inquiries: CreditReport["inquiries"]
+): NegPage[] {
+  const allCards = negatives.map((a) => negativeCard(a));
+  const allInq = inquiries.map((i) => ({
+    date: i.date,
+    creditor: i.creditor,
+    bureau: capitalize(i.bureau),
+  }));
+  const negList = negatives.map((a) => ({
+    creditor: creditorDisplayName(a),
+    categoryLabel: humanCategory(a.category),
+  }));
+
+  // Space budget in abstract "slots". A page has ~PAGE_SLOTS usable slots.
+  // First page loses slots to section header + summary list.
+  const PAGE_SLOTS = 18;
+  const HEADER_COST = 4;       // section label + title + rule
+  const SUMMARY_COST_BASE = 2; // summary box header
+  const SUMMARY_PER_ITEM = 0.35;
+  const CARD_COST = 5;         // each detail card ≈ 5 slots (conservative)
+  const INQ_HEADER_COST = 2;   // "Inquiries (N)" + table header row
+  const INQ_ROW_COST = 0.7;    // each inquiry table row
+
+  const pages: NegPage[] = [];
+  let cardIdx = 0;
+  let inqIdx = 0;
+  let firstPage = true;
+  let inqHeaderShown = false;
+
+  while (cardIdx < allCards.length || inqIdx < allInq.length) {
+    let budget = PAGE_SLOTS;
+    const isFirst = firstPage;
+    const showSummary = firstPage && negatives.length > 0;
+
+    if (isFirst) budget -= HEADER_COST;
+    if (showSummary) budget -= SUMMARY_COST_BASE + negList.length * SUMMARY_PER_ITEM;
+
+    // Fill with cards first
+    const pageCards: typeof allCards = [];
+    while (cardIdx < allCards.length && budget >= CARD_COST) {
+      pageCards.push(allCards[cardIdx++]);
+      budget -= CARD_COST;
+    }
+
+    // Fill remaining space with inquiries
+    const pageInq: typeof allInq = [];
+    if (cardIdx >= allCards.length && inqIdx < allInq.length) {
+      if (!inqHeaderShown) budget -= INQ_HEADER_COST;
+      while (inqIdx < allInq.length && budget >= INQ_ROW_COST) {
+        pageInq.push(allInq[inqIdx++]);
+        budget -= INQ_ROW_COST;
+      }
+    }
+
+    const showInqHeader = pageInq.length > 0 && !inqHeaderShown;
+    if (showInqHeader) inqHeaderShown = true;
+
+    pages.push({
+      cards: pageCards,
+      inquiries: pageInq,
+      showSummary,
+      negList: showSummary ? negList : [],
+      showInquiryHeader: showInqHeader,
+      isFirst,
+      isLast: cardIdx >= allCards.length && inqIdx >= allInq.length,
+    });
+    firstPage = false;
+  }
+
+  // Edge case: only inquiries, no negatives
+  if (pages.length === 0 && allInq.length > 0) {
+    let budget = PAGE_SLOTS - HEADER_COST - INQ_HEADER_COST;
+    const pageInq: typeof allInq = [];
+    while (inqIdx < allInq.length && budget >= INQ_ROW_COST) {
+      pageInq.push(allInq[inqIdx++]);
+      budget -= INQ_ROW_COST;
+    }
+    pages.push({
+      cards: [],
+      inquiries: pageInq,
+      showSummary: false,
+      negList: [],
+      showInquiryHeader: true,
+      isFirst: true,
+      isLast: inqIdx >= allInq.length,
+    });
+    while (inqIdx < allInq.length) {
+      let b = PAGE_SLOTS;
+      const chunk: typeof allInq = [];
+      while (inqIdx < allInq.length && b >= INQ_ROW_COST) {
+        chunk.push(allInq[inqIdx++]);
+        b -= INQ_ROW_COST;
+      }
+      pages.push({
+        cards: [],
+        inquiries: chunk,
+        showSummary: false,
+        negList: [],
+        showInquiryHeader: false,
+        isFirst: false,
+        isLast: inqIdx >= allInq.length,
+      });
+    }
+  }
+
+  return pages;
 }
 
 const POSITIVES_CAP = 20;
@@ -257,7 +382,7 @@ function buildPositives(report: CreditReport) {
 
 function positiveCard(a: Account) {
   return {
-    creditor: a.creditor,
+    creditor: creditorDisplayName(a),
     typeLabel: typeLabel(a),
     isOpen: a.category === "current",
     cells: {

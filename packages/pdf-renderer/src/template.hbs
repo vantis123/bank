@@ -457,8 +457,6 @@
     list-style: none;
     font-size: 9.5pt;
     line-height: 1.6;
-    max-height: 2.4in;
-    overflow: hidden;
   }
   .neg-list li {
     padding: 0.06in 0;
@@ -656,21 +654,24 @@
   </div>
 </div>
 
-{{#if hasNegatives}}
+{{#each negativePages}}
 <div class="page interior">
   <div class="header">
-    <div class="header-mark"><img src="{{logoPath}}" class="header-logo-img" alt="Arvantis Tech" />Arvantis Tech · Bank</div>
-    <div class="header-context">{{client.name}} · Negative Items &amp; Inquiries</div>
+    <div class="header-mark"><img src="{{../logoPath}}" class="header-logo-img" alt="Arvantis Tech" />Arvantis Tech · Bank</div>
+    <div class="header-context">{{../client.name}} · Negative Items &amp; Inquiries{{#unless isFirst}} (cont.){{/unless}}</div>
   </div>
 
+  {{#if isFirst}}
   <div class="section-label">Section 03</div>
   <div class="section-title">What's Hurting the File</div>
   <div class="section-rule"></div>
+  {{/if}}
 
+  {{#if showSummary}}
   <div class="summary-box">
-    <h4><span class="num">{{negativeCount}}</span> negative items across the bureaus</h4>
+    <h4><span class="num">{{../negativeCount}}</span> negative items across the bureaus</h4>
     <ul class="neg-list">
-      {{#each negativesList}}
+      {{#each negList}}
       <li>
         <span class="neg-creditor">{{creditor}}</span>
         <span class="neg-cat">{{categoryLabel}}</span>
@@ -678,8 +679,9 @@
       {{/each}}
     </ul>
   </div>
+  {{/if}}
 
-  {{#each negativesDetailed}}
+  {{#each cards}}
   <div class="account-card">
     <div class="account-header">
       <div class="account-name">{{creditor}}</div>
@@ -702,14 +704,16 @@
   </div>
   {{/each}}
 
-  {{#if hasInquiries}}
+  {{#if showInquiryHeader}}
   <h4 style="font-family:Georgia,serif;font-size:12pt;color:#0a1a2a;margin-top:0.2in;margin-bottom:0.08in;">
-    Inquiries ({{inquiryCount}})
+    Inquiries ({{../inquiryCount}})
   </h4>
+  {{/if}}
+  {{#if (hasItems inquiries)}}
   <table class="inq-table">
     <thead><tr><th>Date</th><th>Creditor</th><th>Bureau</th></tr></thead>
     <tbody>
-      {{#each inquiriesList}}
+      {{#each inquiries}}
       <tr><td>{{date}}</td><td>{{creditor}}</td><td>{{bureau}}</td></tr>
       {{/each}}
     </tbody>
@@ -717,41 +721,11 @@
   {{/if}}
 
   <div class="footer">
-    <div>Page 4 of {{pageTotal}} · Bank Intelligence Report</div>
-    <div class="footer-member">Prepared by {{client.preparer}}{{#if client.phone}} · {{client.phone}}{{/if}}{{#if client.email}} · {{client.email}}{{/if}}</div>
+    <div>Page {{pageNum}} of {{../pageTotal}} · Bank Intelligence Report</div>
+    <div class="footer-member">Prepared by {{../client.preparer}}{{#if ../client.phone}} · {{../client.phone}}{{/if}}{{#if ../client.email}} · {{../client.email}}{{/if}}</div>
   </div>
 </div>
-{{else}}
-  {{#if hasInquiries}}
-<div class="page interior">
-  <div class="header">
-    <div class="header-mark"><img src="{{logoPath}}" class="header-logo-img" alt="Arvantis Tech" />Arvantis Tech · Bank</div>
-    <div class="header-context">{{client.name}} · Inquiries</div>
-  </div>
-
-  <div class="section-label">Section 03</div>
-  <div class="section-title">Inquiries on File</div>
-  <div class="section-rule"></div>
-
-  <h4 style="font-family:Georgia,serif;font-size:12pt;color:#0a1a2a;margin-bottom:0.08in;">
-    {{inquiryCount}} hard inquiries in the last 2 years
-  </h4>
-  <table class="inq-table">
-    <thead><tr><th>Date</th><th>Creditor</th><th>Bureau</th></tr></thead>
-    <tbody>
-      {{#each inquiriesList}}
-      <tr><td>{{date}}</td><td>{{creditor}}</td><td>{{bureau}}</td></tr>
-      {{/each}}
-    </tbody>
-  </table>
-
-  <div class="footer">
-    <div>Page 4 of {{pageTotal}} · Bank Intelligence Report</div>
-    <div class="footer-member">Prepared by {{client.preparer}}{{#if client.phone}} · {{client.phone}}{{/if}}{{#if client.email}} · {{client.email}}{{/if}}</div>
-  </div>
-</div>
-  {{/if}}
-{{/if}}
+{{/each}}
 
 {{#each positives.pages}}
 <div class="page interior">

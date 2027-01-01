@@ -16,7 +16,7 @@ import { resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
-import { parseFSNAny, parseIIQ } from "@bank/parsers";
+import { parseFSNAny, parseIIQ, parseSmartCredit } from "@bank/parsers";
 import { computeScorecard } from "@bank/funding-rules";
 import { renderBankPdf } from "../src/index.ts";
 
@@ -33,7 +33,7 @@ const DIST = resolve(ROOT, "dist");
 
 interface CliOpts {
   in?: string;
-  platform?: "fsn" | "iiq";
+  platform?: "fsn" | "iiq" | "smartcredit";
   name?: string;
   out?: string;
   preparer?: string;
@@ -48,7 +48,7 @@ function parseArgs(argv: string[]): CliOpts {
     const a = argv[i];
     const next = argv[i + 1];
     if (a === "--in" && next) { opts.in = next; i++; }
-    else if (a === "--platform" && next) { opts.platform = next as "fsn" | "iiq"; i++; }
+    else if (a === "--platform" && next) { opts.platform = next as "fsn" | "iiq" | "smartcredit"; i++; }
     else if (a === "--name" && next) { opts.name = next; i++; }
     else if (a === "--out" && next) { opts.out = next; i++; }
     else if (a === "--preparer" && next) { opts.preparer = next; i++; }
@@ -79,7 +79,7 @@ function parseArgs(argv: string[]): CliOpts {
   console.log(`      ${text.length.toLocaleString()} chars · platform=${platform}`);
 
   console.log(`\n[2/4] Parsing…`);
-  const report = platform === "iiq" ? parseIIQ(text) : parseFSNAny(text);
+  const report = platform === "smartcredit" ? parseSmartCredit(text) : platform === "iiq" ? parseIIQ(text) : parseFSNAny(text);
   console.log(
     `      Scores: EQ=${report.scores.equifax ?? "—"} EX=${report.scores.experian ?? "—"} TU=${report.scores.transunion ?? "—"}`
   );
@@ -118,8 +118,9 @@ function parseArgs(argv: string[]): CliOpts {
   process.exit(1);
 });
 
-function guessPlatform(p: string): "fsn" | "iiq" {
+function guessPlatform(p: string): "fsn" | "iiq" | "smartcredit" {
   const b = basename(p).toLowerCase();
+  if (b.includes("smartcredit") || b.includes("sc-")) return "smartcredit";
   if (b.includes("iiq") || b.includes("identityiq")) return "iiq";
   return "fsn";
 }
