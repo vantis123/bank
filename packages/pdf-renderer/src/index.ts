@@ -587,17 +587,34 @@ function maxLimit(a: Account): number {
 }
 
 function typeLabel(a: Account): string {
+  const statusLabel = deriveStatusLabel(a);
   for (const b of BUREAU_KEYS) {
     const t = a.bureaus[b]?.accountType;
     if (t) {
       const upper = t.toUpperCase();
-      if (upper.includes("REVOLVING")) return "Revolving Card · Open";
-      if (upper.includes("INSTALLMENT")) return "Installment Loan · Open";
-      if (upper.includes("MORTGAGE")) return "Mortgage · Open";
-      return `${capitalize(t)} · Open`;
+      if (upper.includes("REVOLVING")) return `Revolving Card · ${statusLabel}`;
+      if (upper.includes("INSTALLMENT")) return `Installment Loan · ${statusLabel}`;
+      if (upper.includes("MORTGAGE")) return `Mortgage · ${statusLabel}`;
+      return `${capitalize(t)} · ${statusLabel}`;
     }
   }
-  return "Account · Open";
+  return `Account · ${statusLabel}`;
+}
+
+function deriveStatusLabel(a: Account): string {
+  for (const b of BUREAU_KEYS) {
+    const s = a.bureaus[b]?.accountStatus;
+    if (s) {
+      const upper = s.toUpperCase();
+      if (upper.includes("COLLECTION")) return "Collection";
+      if (upper.includes("CHARGE") && upper.includes("OFF")) return "Charge-Off";
+      if (upper.includes("CLOSED")) return "Closed";
+    }
+  }
+  if (a.category === "collection") return "Collection";
+  if (a.category === "chargeoff") return "Charge-Off";
+  if (a.category === "closed") return "Closed";
+  return "Open";
 }
 
 function capitalize(s: string): string {
