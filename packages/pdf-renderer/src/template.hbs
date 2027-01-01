@@ -457,6 +457,8 @@
     list-style: none;
     font-size: 9.5pt;
     line-height: 1.6;
+    max-height: 2.4in;
+    overflow: hidden;
   }
   .neg-list li {
     padding: 0.06in 0;
@@ -467,6 +469,40 @@
   .neg-list li:last-child { border-bottom: none; }
   .neg-list .neg-creditor { color: #1a1a1a; font-weight: 500; }
   .neg-list .neg-cat { color: #c94a4a; font-size: 8.5pt; letter-spacing: 0.1em; text-transform: uppercase; }
+  .neg-truncated {
+    font-size: 8.5pt;
+    color: #6b6b6b;
+    font-style: italic;
+    margin-top: 0.04in;
+  }
+
+  .inq-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid #d4cfc4;
+    font-size: 9pt;
+    margin-top: 0.18in;
+  }
+  .inq-table thead th {
+    background: #0a1a2a;
+    color: #fafaf7;
+    text-align: left;
+    padding: 0.08in 0.12in;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-size: 8pt;
+    border-right: 1px solid #38BDF8;
+  }
+  .inq-table thead th:last-child { border-right: none; }
+  .inq-table tbody tr { border-bottom: 1px solid #f0e9d8; }
+  .inq-table tbody tr:nth-child(even) { background: #faf7ec; }
+  .inq-table td {
+    padding: 0.07in 0.12in;
+    border-right: 1px solid #f0e9d8;
+  }
+  .inq-table td:last-child { border-right: none; }
 
   .overflow-note {
     margin-top: 0.1in;
@@ -624,7 +660,7 @@
 <div class="page interior">
   <div class="header">
     <div class="header-mark"><img src="{{logoPath}}" class="header-logo-img" alt="Arvantis Tech" />Arvantis Tech · Bank</div>
-    <div class="header-context">{{client.name}} · Negative Items</div>
+    <div class="header-context">{{client.name}} · Negative Items &amp; Inquiries</div>
   </div>
 
   <div class="section-label">Section 03</div>
@@ -666,11 +702,55 @@
   </div>
   {{/each}}
 
+  {{#if hasInquiries}}
+  <h4 style="font-family:Georgia,serif;font-size:12pt;color:#0a1a2a;margin-top:0.2in;margin-bottom:0.08in;">
+    Inquiries ({{inquiryCount}})
+  </h4>
+  <table class="inq-table">
+    <thead><tr><th>Date</th><th>Creditor</th><th>Bureau</th></tr></thead>
+    <tbody>
+      {{#each inquiriesList}}
+      <tr><td>{{date}}</td><td>{{creditor}}</td><td>{{bureau}}</td></tr>
+      {{/each}}
+    </tbody>
+  </table>
+  {{/if}}
+
   <div class="footer">
     <div>Page 4 of {{pageTotal}} · Bank Intelligence Report</div>
     <div class="footer-member">Prepared by {{client.preparer}}{{#if client.phone}} · {{client.phone}}{{/if}}{{#if client.email}} · {{client.email}}{{/if}}</div>
   </div>
 </div>
+{{else}}
+  {{#if hasInquiries}}
+<div class="page interior">
+  <div class="header">
+    <div class="header-mark"><img src="{{logoPath}}" class="header-logo-img" alt="Arvantis Tech" />Arvantis Tech · Bank</div>
+    <div class="header-context">{{client.name}} · Inquiries</div>
+  </div>
+
+  <div class="section-label">Section 03</div>
+  <div class="section-title">Inquiries on File</div>
+  <div class="section-rule"></div>
+
+  <h4 style="font-family:Georgia,serif;font-size:12pt;color:#0a1a2a;margin-bottom:0.08in;">
+    {{inquiryCount}} hard inquiries in the last 2 years
+  </h4>
+  <table class="inq-table">
+    <thead><tr><th>Date</th><th>Creditor</th><th>Bureau</th></tr></thead>
+    <tbody>
+      {{#each inquiriesList}}
+      <tr><td>{{date}}</td><td>{{creditor}}</td><td>{{bureau}}</td></tr>
+      {{/each}}
+    </tbody>
+  </table>
+
+  <div class="footer">
+    <div>Page 4 of {{pageTotal}} · Bank Intelligence Report</div>
+    <div class="footer-member">Prepared by {{client.preparer}}{{#if client.phone}} · {{client.phone}}{{/if}}{{#if client.email}} · {{client.email}}{{/if}}</div>
+  </div>
+</div>
+  {{/if}}
 {{/if}}
 
 {{#each positives.pages}}

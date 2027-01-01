@@ -249,11 +249,11 @@ function parseAccountHistory(lines: string[], report: CreditReport): void {
       if (/^(Recently|Newly)\s+Added$/i.test(line)) continue;
       if (/\d+%\s*utilization/i.test(line)) continue;
       if (/^Credit Utilization$/i.test(line)) continue;
-      if (/^(Open|Closed|In Dispute|Recently Removed)$/i.test(line)) continue;
+      if (/^(Open|Closed|In Dispute|Recently Removed|Negative|Chargeoff|Charge Off)$/i.test(line)) continue;
       if (/^Closed On\s+/i.test(line)) continue;
       if (/^Last Payment:/i.test(line)) continue;
       if (/^\d+(\.\d+)?%$/.test(line)) continue;
-      creditor = line.replace(/\s+[*#X]{2,}(\d+)?$/, "").trim() || line;
+      creditor = line.replace(/\s+\S*[*#X]{1,}\S*$/, "").trim() || line;
       break;
     }
 
@@ -412,14 +412,14 @@ function parseInquiries(lines: string[], report: CreditReport): void {
     const dateMatch = line.match(/(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/);
     if (dateMatch) {
       let creditorLine = "Unknown";
-      let nextBureau: Bureau | undefined;
+      let inquiryBureau: Bureau | undefined;
       for (let k = i + 1; k < trimmed.length; k++) {
         const next = trimmed[k] ?? "";
         if (!next) continue;
         if (/^Creditor Contacts/i.test(next)) break;
         const nextStripped = stripBureauSymbols(next).toLowerCase();
         if (bureauMap[nextStripped]) {
-          nextBureau = bureauMap[nextStripped];
+          inquiryBureau = bureauMap[nextStripped]!;
           break;
         }
         if (!next.match(/^\d{1,2}[\/\-]/)) {
@@ -428,22 +428,23 @@ function parseInquiries(lines: string[], report: CreditReport): void {
             const after = trimmed[m] ?? "";
             if (!after) continue;
             const afterStripped = stripBureauSymbols(after).toLowerCase();
-            if (bureauMap[afterStripped]) nextBureau = bureauMap[afterStripped];
+            if (bureauMap[afterStripped]) inquiryBureau = bureauMap[afterStripped]!;
             break;
           }
           break;
         }
         break;
       }
+      const bureau = inquiryBureau ?? currentBureau;
       if (creditorLine !== "Unknown") {
         report.inquiries.push({
-          bureau: currentBureau,
+          bureau,
           creditor: creditorLine,
           date: dateMatch[1]!,
           type: "hard",
         });
       }
-      if (nextBureau) currentBureau = nextBureau;
+      if (inquiryBureau) currentBureau = inquiryBureau;
     }
   }
 }

@@ -563,5 +563,18 @@ async function tryPrintFlow(ctx: FlowContext): Promise<PrintResult> {
     return { captured: true, source: "smartcredit", text };
   }
 
+  // Same-tab print navigation: clicking Print navigated to /reports/3b/print
+  // in the same tab (no popup, no download, no window.print). The print page
+  // contains the report twice, so go back to the original page and capture there.
+  if (/\/print\b/i.test(page.url())) {
+    ctx.log("  -> Print navigated same tab to /print — going back to original page");
+    await page.goBack({ waitUntil: "domcontentloaded", timeout: 15000 });
+    await sleep(3000);
+    await scrollPass(page, 20);
+    await sleep(1000);
+    const text = await page.evaluate(() => document.body?.innerText || "");
+    return { captured: true, source: "smartcredit", text };
+  }
+
   return { captured: false, source: "smartcredit", text: "", reason: "no popup, no download, no intercept" };
 }

@@ -547,23 +547,27 @@ Last Reported
 
 Inquiries
 
-TransUnion®
 03/15/2025
 SAMPLE BANK NA
+TransUnion®
 01/10/2025
 ACME FINANCIAL CORP
+TransUnion®
 06/22/2025
 METRO CREDIT UNION
-Experian®
+TransUnion®
 04/05/2025
 PACIFIC AUTO FINANCE
+Experian®
 02/18/2025
 WESTERN SAVINGS BANK
-Equifax®
+Experian®
 05/01/2025
 EAGLE CREDIT SERVICES
+Equifax®
 07/14/2025
 SUMMIT MORTGAGE CO
+Equifax®
 
 Creditor Contacts
 SAMPLE BANK NA

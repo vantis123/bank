@@ -129,11 +129,18 @@ function buildViewModel(opts: RenderOptions, logoPath: string) {
 
   const positives = buildPositives(report);
   const hasNegatives = negatives.length > 0;
+  const hasInquiries = report.inquiries.length > 0;
+  const inquiriesList = report.inquiries.map((i) => ({
+    date: i.date,
+    creditor: i.creditor,
+    bureau: capitalize(i.bureau),
+  }));
 
+  const negOrInqPages = (hasNegatives || hasInquiries) ? 1 : 0;
   const strengthsPages = positives.pages.length;
-  const pageTotal = 3 + (hasNegatives ? 1 : 0) + strengthsPages;
-  const strengthsSectionNum = hasNegatives ? "04" : "03";
-  const strengthsStartPage = 3 + (hasNegatives ? 1 : 0) + 1;
+  const pageTotal = 3 + negOrInqPages + strengthsPages;
+  const strengthsSectionNum = negOrInqPages ? "04" : "03";
+  const strengthsStartPage = 3 + negOrInqPages + 1;
 
   // Stamp each positives page with its absolute page number so the footer is correct.
   positives.pages.forEach((p, idx) => {
@@ -161,6 +168,9 @@ function buildViewModel(opts: RenderOptions, logoPath: string) {
     negativeCount: negatives.length,
     negativesList,
     negativesDetailed,
+    hasInquiries,
+    inquiriesList,
+    inquiryCount: report.inquiries.length,
     positives,
     strengthsSectionNum,
     pageTotal,
