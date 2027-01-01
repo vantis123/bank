@@ -337,8 +337,9 @@ function extractAccountTypeSummary(lines: string[], report: CreditReport): void 
 
 // Status in parens is optional — many OPEN accounts omit it.
 const HEADER_RE = /^(\d+)\.(\d+)\s+(.+?)(?:\s+\(([A-Z][A-Z0-9 \-\/]*?)\))?\s*$/;
-// TOC lines end with a bare page number; reject those.
+// TOC lines end with a bare page number (with or without a status in parens before it).
 const TOC_TAIL_RE = /\s+\d{1,3}$/;
+const TOC_PAREN_TAIL_RE = /\)\s+\d{1,3}$/;
 
 function extractAccounts(lines: string[], report: CreditReport): void {
   type AccountHeader = {
@@ -351,8 +352,8 @@ function extractAccounts(lines: string[], report: CreditReport): void {
   const headers: AccountHeader[] = [];
   for (let i = 0; i < lines.length; i++) {
     const raw = (lines[i] ?? "").trim();
-    // Skip TOC entries — they have a trailing page number and no status parens
-    if (!raw.includes("(") && TOC_TAIL_RE.test(raw)) continue;
+    // Skip TOC entries — trailing page number, with or without status parens
+    if (TOC_TAIL_RE.test(raw) && (!raw.includes("(") || TOC_PAREN_TAIL_RE.test(raw))) continue;
     const m = raw.match(HEADER_RE);
     if (!m) continue;
     headers.push({
@@ -426,6 +427,55 @@ interface ParsedAccountBlock {
   blockNegativeFlag: boolean;
 }
 
+// Split a remainder string into 3 bureau values when multi-word values foil the
+// column regex. Strategy: if the text contains "N/A" tokens, use those as anchors.
+// Otherwise, try to find the longest repeating token sequence and split on it.
+function splitThreeValues(text: string): [string, string, string] | null {
+  const raw = text.trim();
+  // Fast path: double-space separated (some PDFs preserve column gaps)
+  const ds = raw.split(/\s{2,}/);
+  if (ds.length === 3) return [ds[0]!.trim(), ds[1]!.trim(), ds[2]!.trim()];
+
+  // Split by N/A anchors — replace N/A tokens and split
+  const tokens = raw.split(/\s+/);
+  const naIndices = tokens.reduce<number[]>((acc, t, i) => {
+    if (/^N\/A$/i.test(t)) acc.push(i);
+    return acc;
+  }, []);
+
+  if (naIndices.length >= 2) {
+    // At least 2 N/A — take them as boundaries
+    const first = tokens.slice(0, naIndices[0]).join(" ") || "N/A";
+    const second = naIndices.length === 2
+      ? tokens.slice(naIndices[0]! + 1, naIndices[1]).join(" ") || "N/A"
+      : "N/A";
+    const third = tokens.slice(naIndices[naIndices.length - 1]! + 1).join(" ") || "N/A";
+    return [first, second, third];
+  }
+  if (naIndices.length === 1) {
+    const naIdx = naIndices[0]!;
+    const before = tokens.slice(0, naIdx).join(" ");
+    const after = tokens.slice(naIdx + 1).join(" ");
+    // N/A is one of the three; figure out which bureau by position
+    if (!before) return ["N/A", after || "N/A", "N/A"];
+    if (!after) return [before, "N/A", "N/A"];
+    // N/A in the middle or we guess based on word counts
+    return [before, "N/A", after];
+  }
+
+  // No N/A — try repeating-pattern detection. Count total words.
+  if (tokens.length % 3 === 0) {
+    const n = tokens.length / 3;
+    return [
+      tokens.slice(0, n).join(" "),
+      tokens.slice(n, 2 * n).join(" "),
+      tokens.slice(2 * n).join(" "),
+    ];
+  }
+
+  return null;
+}
+
 function parseAccountBlock(block: string[], header: { creditor: string }): ParsedAccountBlock {
   const bureaus: Partial<Record<Bureau, BureauAccountDetail>> = {
     equifax: {},
@@ -439,7 +489,36 @@ function parseAccountBlock(block: string[], header: { creditor: string }): Parse
     const row = (block[i] ?? "").trim();
     if (!row) continue;
 
-    // Three-column pattern: "<Label> <eq> <ex> <tu>"
+    // Known multi-word labels whose values can also be multi-word (e.g.
+    // "Account Status Paid As Agreed Paid As Agreed Paid As Agreed").
+    // Try these BEFORE the generic regex, which mis-splits them.
+    const KNOWN_LABELS_RE = /^(Account Status|Account Number|Activity Designator|Loan Type|Account Type|Date Opened|Date Closed|Date Reported|Credit Limit|Reported Balance|Balance|High Credit|High Balance|Monthly Payment Amount|Monthly Payment|Amount Past Due|Past Due|Charge Off Amount|Collection Account|Charge Off|Included in Bankruptcy)\s+(.+)$/;
+    const mw = row.match(KNOWN_LABELS_RE);
+    if (mw) {
+      const mwLabel = mw[1]!;
+      const mwRest = mw[2]!;
+      const parts = splitThreeValues(mwRest);
+      if (parts) {
+        const mwLower = mwLabel.toLowerCase();
+        if (
+          mwLower === "collection account" ||
+          mwLower === "charge off" ||
+          mwLower === "included in bankruptcy" ||
+          /past due/.test(mwLower)
+        ) {
+          if (parseNonZero(parts[0]) || parseNonZero(parts[1]) || parseNonZero(parts[2])) {
+            blockNegativeFlag = true;
+          }
+        } else {
+          assignField(bureaus.equifax!, mwLabel, parts[0]);
+          assignField(bureaus.experian!, mwLabel, parts[1]);
+          assignField(bureaus.transunion!, mwLabel, parts[2]);
+        }
+      }
+      continue;
+    }
+
+    // Generic three-column pattern: "<Label> <eq> <ex> <tu>"
     const m = row.match(/^([A-Za-z][A-Za-z0-9 \-\/]+?)\s{1,}([A-Za-z0-9$,.\-\/]+(?:\s[A-Za-z0-9$,.\-]+)?)\s+([A-Za-z0-9$,.\-\/]+(?:\s[A-Za-z0-9$,.\-]+)?)\s+([A-Za-z0-9$,.\-\/]+(?:\s[A-Za-z0-9$,.\-]+)?)\s*$/);
     if (!m) continue;
     const label = (m[1] ?? "").trim();

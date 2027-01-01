@@ -530,7 +530,7 @@
   </div>
   <div class="cover-footer">
     <div>Confidential</div>
-    <div class="member">Prepared by {{client.preparer}}</div>
+    {{#if client.preparer}}<div class="member">Prepared by {{client.preparer}}</div>{{/if}}
   </div>
 </div>
 
@@ -592,7 +592,7 @@
 
   <div class="footer">
     <div>Page 2 of {{pageTotal}} · Bank Intelligence Report</div>
-    <div class="footer-member">Prepared by {{client.preparer}}{{#if client.phone}} · {{client.phone}}{{/if}}{{#if client.email}} · {{client.email}}{{/if}}</div>
+    {{#if client.preparer}}<div class="footer-member">Prepared by {{client.preparer}}{{#if client.phone}} · {{client.phone}}{{/if}}{{#if client.email}} · {{client.email}}{{/if}}</div>{{/if}}
   </div>
 </div>
 
@@ -650,7 +650,7 @@
 
   <div class="footer">
     <div>Page 3 of {{pageTotal}} · Bank Intelligence Report</div>
-    <div class="footer-member">Prepared by {{client.preparer}}{{#if client.phone}} · {{client.phone}}{{/if}}{{#if client.email}} · {{client.email}}{{/if}}</div>
+    {{#if client.preparer}}<div class="footer-member">Prepared by {{client.preparer}}{{#if client.phone}} · {{client.phone}}{{/if}}{{#if client.email}} · {{client.email}}{{/if}}</div>{{/if}}
   </div>
 </div>
 
@@ -725,7 +725,7 @@
 
   <div class="footer">
     <div>Page {{pageNum}} of {{../pageTotal}} · Bank Intelligence Report</div>
-    <div class="footer-member">Prepared by {{../client.preparer}}{{#if ../client.phone}} · {{../client.phone}}{{/if}}{{#if ../client.email}} · {{../client.email}}{{/if}}</div>
+    {{#if ../client.preparer}}<div class="footer-member">Prepared by {{../client.preparer}}{{#if ../client.phone}} · {{../client.phone}}{{/if}}{{#if ../client.email}} · {{../client.email}}{{/if}}</div>{{/if}}
   </div>
 </div>
 {{/each}}
@@ -782,7 +782,7 @@
 
   <div class="footer">
     <div>Page {{pageNum}} of {{../pageTotal}} · Bank Intelligence Report</div>
-    <div class="footer-member">Prepared by {{../client.preparer}}{{#if ../client.phone}} · {{../client.phone}}{{/if}}{{#if ../client.email}} · {{../client.email}}{{/if}}</div>
+    {{#if ../client.preparer}}<div class="footer-member">Prepared by {{../client.preparer}}{{#if ../client.phone}} · {{../client.phone}}{{/if}}{{#if ../client.email}} · {{../client.email}}{{/if}}</div>{{/if}}
   </div>
 </div>
 {{/each}}

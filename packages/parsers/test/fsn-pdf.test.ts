@@ -91,6 +91,81 @@ console.log("\nTOC filtering:");
 const capOneCount = report.accounts.filter(a => a.creditor.includes("Capital One") && a.category !== "collection").length;
 assert(capOneCount === 1, `Capital One appears once, not duplicated from TOC (count=${capOneCount})`);
 
+// TOC with parens (MFSN layout: "2.1 Creditor (CLOSED) 9") should not create accounts
+console.log("\nTOC with parens filtering:");
+const tocParenFixture = [
+  "Three Bureau Credit Report",
+  "Test Client | Jan 01, 2027",
+  "",
+  "1. Report Summary 1",
+  "2. Revolving Accounts 3",
+  "2.1 Capital One (OPEN) 5",
+  "2.2 Chase (CLOSED) 6",
+  "3. Mortgage Accounts 7",
+  "",
+  "Equifax1",
+  "650",
+  "Fair",
+  "Experian1",
+  "660",
+  "Fair",
+  "TransUnion1",
+  "670",
+  "Fair",
+  "",
+  "2.1 Capital One (OPEN)",
+  "Account Number 1234 5678 N/A",
+  "Account Status Open Open N/A",
+  "Credit Limit $5,000 $5,000 N/A",
+  "",
+  "2.2 Chase (CLOSED)",
+  "Account Number 9999 9999 9999",
+  "Account Status Closed Closed Closed",
+  "",
+].join("\n");
+
+const tpReport = parseFSNPDF(tocParenFixture);
+const tpCapOne = tpReport.accounts.filter(a => a.creditor.includes("Capital One"));
+assert(tpCapOne.length === 1, `TOC-paren: Capital One appears once (got ${tpCapOne.length})`);
+const tpChase = tpReport.accounts.filter(a => a.creditor.includes("Chase"));
+assert(tpChase.length === 1, `TOC-paren: Chase appears once (got ${tpChase.length})`);
+
+// ── Multi-word account status (e.g. "Paid As Agreed") ─────────
+
+console.log("\nMulti-word account status:");
+const mwFixture = [
+  "Three Bureau Credit Report",
+  "Test Client | Jan 01, 2027",
+  "",
+  "Equifax1",
+  "650",
+  "Fair",
+  "Experian1",
+  "660",
+  "Fair",
+  "TransUnion1",
+  "670",
+  "Fair",
+  "",
+  "2.1 SomeCreditor (OPEN)",
+  "Account Number 1234 5678 9012",
+  "Account Status Paid As Agreed Paid As Agreed Paid As Agreed",
+  "Credit Limit $5,000 $5,000 $5,000",
+  "",
+].join("\n");
+
+const mwReport = parseFSNPDF(mwFixture);
+const mwAcct = mwReport.accounts.find(a => a.creditor === "SomeCreditor");
+assert(mwAcct !== undefined, "multi-word: account found");
+assert(
+  mwAcct?.bureaus.equifax?.accountStatus === "Paid As Agreed",
+  `multi-word: EQ status = "${mwAcct?.bureaus.equifax?.accountStatus}"`
+);
+assert(
+  mwAcct?.bureaus.experian?.accountStatus === "Paid As Agreed",
+  `multi-word: EX status = "${mwAcct?.bureaus.experian?.accountStatus}"`
+);
+
 // ── Personal Information ────────────────────────────────────────
 
 console.log("\nPersonal Information:");
