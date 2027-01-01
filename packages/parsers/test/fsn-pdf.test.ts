@@ -56,8 +56,8 @@ assert(report.scores.experian === 710, `experian = ${report.scores.experian}`);
 assert(report.scores.transunion === 695, `transunion = ${report.scores.transunion}`);
 
 console.log("\nOther Credit Items summary:");
-assert(report.summary.equifax.inquiries === 3, `EQ inquiries = ${report.summary.equifax.inquiries}`);
-assert(report.summary.experian.inquiries === 2, `EX inquiries = ${report.summary.experian.inquiries}`);
+assert(report.summary.equifax.inquiries === 5, `EQ inquiries = ${report.summary.equifax.inquiries}`);
+assert(report.summary.experian.inquiries === 3, `EX inquiries = ${report.summary.experian.inquiries}`);
 assert(report.summary.transunion.collection === 0, `TU collections = ${report.summary.transunion.collection}`);
 assert(report.summary.equifax.collection === 1, `EQ collections = ${report.summary.equifax.collection}`);
 
@@ -248,13 +248,13 @@ assert(!/Status/.test(asReport.personalInfo.currentAddress?.equifax ?? ""), `add
 // ── Inquiries (section 9 extraction) ────────────────────────────
 
 console.log("\nInquiries:");
-assert(report.inquiries.length === 6, `6 hard inquiries total (got ${report.inquiries.length})`);
+assert(report.inquiries.length === 9, `9 hard inquiries total (got ${report.inquiries.length})`);
 
 const eqInq = report.inquiries.filter(i => i.bureau === "equifax");
-assert(eqInq.length === 3, `3 equifax inquiries (got ${eqInq.length})`);
+assert(eqInq.length === 5, `5 equifax inquiries (got ${eqInq.length})`);
 
 const exInq = report.inquiries.filter(i => i.bureau === "experian");
-assert(exInq.length === 2, `2 experian inquiries (got ${exInq.length})`);
+assert(exInq.length === 3, `3 experian inquiries (got ${exInq.length})`);
 
 const tuInq = report.inquiries.filter(i => i.bureau === "transunion");
 assert(tuInq.length === 1, `1 transunion inquiry (got ${tuInq.length})`);
@@ -263,6 +263,20 @@ const capOneInq = report.inquiries.find(i => i.creditor === "Capital One" && i.b
 assert(capOneInq !== undefined, "Capital One EQ inquiry found");
 assert(capOneInq?.date === "Jun 15, 2026", `date = ${capOneInq?.date}`);
 assert(capOneInq?.type === "hard", "type is hard");
+
+// Address-stripped creditors (PO BOX shape)
+const bassProInq = report.inquiries.find(i => i.creditor === "BASS PRO/CAPITAL ONE");
+assert(bassProInq !== undefined, "BASS PRO/CAPITAL ONE found (PO BOX stripped)");
+assert(!bassProInq?.creditor.includes("BOX"), "no PO BOX in creditor name");
+
+// Address-stripped creditors (street-number shape)
+const cicInq = report.inquiries.find(i => i.creditor === "CIC MORTGAGE CREDIT");
+assert(cicInq !== undefined, "CIC MORTGAGE CREDIT found (street addr stripped)");
+
+// Address-stripped creditors (SUITE shape)
+const emsInq = report.inquiries.find(i => i.creditor === "EMS/TRUIST");
+assert(emsInq !== undefined, "EMS/TRUIST found (Suite addr stripped)");
+assert(!emsInq?.creditor.includes("Suite"), "no Suite in creditor name");
 
 // Soft inquiries should NOT appear
 const softInq = report.inquiries.filter(i => i.creditor.includes("LexisNexis"));

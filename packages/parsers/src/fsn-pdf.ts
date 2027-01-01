@@ -1393,6 +1393,13 @@ function findTextBlock(
 const DATE_RE = /^([A-Z][a-z]{2}\s+\d{1,2},\s*\d{4})\s+(.+)$/;
 const BUREAU_NAME_RE = /^(Equifax|Experian|TransUnion)\s*$/i;
 
+const ADDR_TOKEN_RE =
+  /(?:\s+(?:PO\s+BOX\s+\d|(?:SUITE|STE)[\s.]+\S|\d{1,6}\s+[A-Z][a-z])|[,\s]\s*[A-Z]{2}\s+\d{5}).*/i;
+
+function stripInquiryAddress(raw: string): string {
+  return raw.replace(ADDR_TOKEN_RE, "").trim();
+}
+
 function extractInquiries(lines: string[], report: CreditReport): void {
   let start = -1;
   for (let i = 0; i < lines.length; i++) {
@@ -1479,7 +1486,8 @@ function extractInquiries(lines: string[], report: CreditReport): void {
     if (currentBureau) {
       const dateMatch = line.match(DATE_RE);
       if (dateMatch) {
-        const company = dateMatch[2]!.split(/\s{2,}/)[0]?.trim() || dateMatch[2]!.trim();
+        const rawCompany = dateMatch[2]!.split(/\s{2,}/)[0]?.trim() || dateMatch[2]!.trim();
+        const company = stripInquiryAddress(rawCompany);
         report.inquiries.push({
           bureau: currentBureau,
           creditor: company,
