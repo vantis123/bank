@@ -167,7 +167,7 @@ function buildViewModel(opts: RenderOptions, logoPath: string) {
       name: client.name,
       reportDate: client.reportDate ?? report.reportDate ?? "—",
       prepDate: client.prepDate ?? formatToday(),
-      preparer: client.preparer ?? "Your Name",
+      preparer: client.preparer || undefined,
       phone: client.phone ?? "",
       email: client.email ?? "",
     },

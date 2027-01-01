@@ -149,9 +149,15 @@ server.registerTool(
     title: "Parse credit report text",
     description:
       "Takes raw report text (from bank_capture or pasted manually) and returns " +
-      "a typed CreditReport. Auto-detects FSN vs IIQ vs FSN-legacy format.",
+      "a typed CreditReport. Auto-detects FSN vs IIQ vs FSN-legacy format. " +
+      "For FSN PDFs, pass pdfPath to extract positioned items (scores, personal info) " +
+      "that text-only parsing misses.",
     inputSchema: {
       text: z.string().describe("Raw report text"),
+      pdfPath: z
+        .string()
+        .optional()
+        .describe("Path to the PDF file — enables positioned extraction for scores and personal info that text-only parsing misses"),
       platform: z
         .enum(["fsn", "iiq", "smartcredit", "freezecard", "auto"])
         .default("auto")
@@ -160,16 +166,22 @@ server.registerTool(
   },
   async (args) => {
     const platform = args.platform === "auto" ? detectPlatform(args.text) : args.platform;
+
+    let posItems: PositionedItem[] | undefined;
+    if (platform !== "iiq" && args.pdfPath && isFSNPdfFormat(args.text)) {
+      try { posItems = await extractPdfPositionedItems(args.pdfPath); } catch { /* fall back to text */ }
+    }
+
     let report: CreditReport;
     if (platform === "iiq") {
       report = parseIIQ(args.text);
     } else if (platform === "smartcredit") {
       report = looksLikeSmartCredit3B(args.text)
         ? parseSmartCredit(args.text)
-        : parseFSNAny(args.text);
+        : parseFSNAny(args.text, posItems);
       report.platform = "smartcredit";
     } else {
-      report = parseFSNAny(args.text);
+      report = parseFSNAny(args.text, posItems);
     }
     if (platform === "freezecard") report.platform = "freezecard";
     return jsonResult(report);
@@ -225,7 +237,7 @@ server.registerTool(
         .string()
         .optional()
         .describe(
-          "Credit pro's name (the user) — appears in the PDF footer. Falls back to env BANK_PREPARER, then 'Your Name'."
+          "Credit pro's name (the user) — appears in the PDF footer. Falls back to env BANK_PREPARER; omitted if neither is set."
         ),
       phone: z.string().optional().describe("Preparer's phone — shows in the PDF footer"),
       email: z.string().optional().describe("Preparer's email — shows in the PDF footer"),
@@ -248,7 +260,7 @@ server.registerTool(
       advisor,
       client: {
         name: args.clientName,
-        preparer: args.preparer ?? process.env.BANK_PREPARER ?? "Your Name",
+        preparer: args.preparer || process.env.BANK_PREPARER || undefined,
         phone: args.phone,
         email: args.email,
       },
@@ -294,7 +306,7 @@ server.registerTool(
         .string()
         .optional()
         .describe(
-          "The credit pro's name (the user calling Bank) — appears in the PDF footer as who prepared the report. Falls back to env BANK_PREPARER, then to 'Your Name'."
+          "The credit pro's name (the user calling Bank) — appears in the PDF footer as who prepared the report. Falls back to env BANK_PREPARER; omitted if neither is set."
         ),
       phone: z.string().optional().describe("Preparer's phone — appears in the PDF footer next to the preparer name"),
       email: z.string().optional().describe("Preparer's email — appears in the PDF footer"),
@@ -376,7 +388,7 @@ server.registerTool(
       advisor,
       client: {
         name: args.clientName,
-        preparer: args.preparer ?? process.env.BANK_PREPARER ?? "Your Name",
+        preparer: args.preparer || process.env.BANK_PREPARER || undefined,
         phone: args.phone,
         email: args.email,
       },

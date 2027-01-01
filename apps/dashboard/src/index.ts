@@ -44,17 +44,16 @@ app.post("/api/demo", async (_req, res) => {
     const text = await readFile(SAMPLE_FIXTURE, "utf8");
     const report = parseFSNAny(text);
     const scorecard = computeScorecard(report);
+    const advisor = analyzeAccounts(report);
     const fileName = `demo-bank-report-${Date.now()}.pdf`;
     const outPath = resolve(REPORTS_DIR, fileName);
 
     await renderBankPdf({
       report,
       scorecard,
+      advisor,
       client: {
         name: "Sample Client",
-        preparer: "Your Name",
-        phone: "(555) 555-5555",
-        email: "you@example.com",
       },
       outputPath: outPath,
     });
@@ -74,6 +73,13 @@ app.post("/api/demo", async (_req, res) => {
       accountsNegative: report.accounts.filter((a) => a.isNegative).length,
       scores: report.scores,
       captureSource: "synthetic-fixture",
+      accountAdvisor: {
+        presentCount: advisor.presentCount,
+        totalCount: advisor.totalCount,
+        builders: advisor.builders,
+        recommendations: advisor.recommendations,
+        summary: advisor.summary,
+      },
     });
   } catch (err) {
     return res.status(500).json({ ok: false, stage: "demo", error: (err as Error).message });
@@ -169,7 +175,7 @@ app.post("/api/run", async (req, res) => {
       advisor,
       client: {
         name: body.clientName,
-        preparer: body.preparer ?? "Your Name",
+        preparer: body.preparer || process.env.BANK_PREPARER || undefined,
         phone: body.phone,
         email: body.email,
       },
