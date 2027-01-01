@@ -63,7 +63,6 @@ const SC_REPORT_URLS = [
 const SPA_404_PHRASES = [
   "this page doesn't exist",
   "page not found",
-  "404",
 ];
 
 const BOT_PHRASES = [
@@ -247,7 +246,10 @@ async function dismissModalOverlay(ctx: FlowContext): Promise<void> {
 
 function isSpa404(bodyText: string): boolean {
   const lower = bodyText.toLowerCase();
-  return SPA_404_PHRASES.some((p) => lower.includes(p));
+  if (SPA_404_PHRASES.some((p) => lower.includes(p))) return true;
+  // Match an actual "404" heading — e.g. a line that is just "404" or "Error 404"
+  if (/\b404\b/.test(lower) && /\berror\b/.test(lower)) return true;
+  return false;
 }
 
 async function navigateToReport(
@@ -304,6 +306,32 @@ export async function smartcreditCaptureReport(
 ): Promise<{ text: string; source: CaptureSource; pdfPath?: string }> {
   await sleep(4000);
   await snap(ctx, ctx.page, "smartcredit-dashboard");
+
+  const currentUrl = ctx.page.url();
+  if (
+    /^https?:\/\/(www\.)?smartcredit\.com/i.test(currentUrl) &&
+    !/member\.smartcredit\.com/i.test(currentUrl) &&
+    !/app\.smartcredit\.com/i.test(currentUrl)
+  ) {
+    throw new Error(
+      "Landed on the public smartcredit.com marketing site, not a member dashboard. " +
+      "Client may not have an active SmartCredit subscription."
+    );
+  }
+
+  const dashText = await ctx.page.evaluate(() =>
+    (document.body?.innerText || "").toLowerCase()
+  );
+  if (
+    dashText.includes("order a 3-bureau report") ||
+    dashText.includes("purchase a report") ||
+    (dashText.includes("order") && dashText.includes("3-bureau") && !dashText.includes("account history"))
+  ) {
+    throw new Error(
+      "SmartCredit dashboard shows 'order a 3-bureau report' — client does not have " +
+      "an existing 3B report available. Will not order one automatically."
+    );
+  }
 
   const nav = await navigateToReport(ctx);
   if (!nav) {
@@ -427,6 +455,8 @@ async function tryPrintFlow(ctx: FlowContext): Promise<PrintResult> {
     })
     .catch(() => null);
 
+  await dismissModalOverlay(ctx);
+
   let clicked = false;
   for (const sel of [
     'button:has-text("Print Selected Document")',
@@ -445,7 +475,9 @@ async function tryPrintFlow(ctx: FlowContext): Promise<PrintResult> {
         }
       }
       if (clicked) break;
-    } catch {}
+    } catch (e) {
+      ctx.log(`  -> Print click error for ${sel}: ${(e as Error).message}`);
+    }
   }
 
   if (!clicked) {

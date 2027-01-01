@@ -21,6 +21,7 @@
 import type {
   Account,
   Bureau,
+  BureauAccountDetail,
   CreditReport,
 } from "@bank/parsers";
 
@@ -259,10 +260,7 @@ function accountAgeCriterion(report: CreditReport): CriterionGrade {
 
 function utilizationCriterion(report: CreditReport): CriterionGrade {
   // Per-card under 30%. We approximate by: any open revolving account with balance > 30% of limit fails.
-  const revolvingCards = report.accounts.filter((a) => {
-    const anyType = Object.values(a.bureaus)[0]?.accountType;
-    return anyType?.toUpperCase().includes("REVOLVING");
-  });
+  const revolvingCards = report.accounts.filter(isRevolvingAccount);
 
   const bureaus = mapBureaus((b) => {
     const cardsOnBureau = revolvingCards
@@ -316,10 +314,7 @@ function cardLimitCriterion(
   report: CreditReport,
   opts: { threshold: number; id: string; label: string; hint: string }
 ): CriterionGrade {
-  const revolvingCards = report.accounts.filter((a) => {
-    const anyType = Object.values(a.bureaus)[0]?.accountType;
-    return anyType?.toUpperCase().includes("REVOLVING");
-  });
+  const revolvingCards = report.accounts.filter(isRevolvingAccount);
 
   const bureaus = mapBureaus((b) => {
     const cards = revolvingCards
@@ -345,6 +340,21 @@ function cardLimitCriterion(
 }
 
 // ── Helpers ────────────────────────────────────────────────────────
+
+function isRevolvingAccount(a: Account): boolean {
+  for (const b of BUREAUS) {
+    const t = a.bureaus[b]?.accountType?.toUpperCase();
+    if (
+      t &&
+      (t.includes("REVOLVING") ||
+        t === "CREDIT CARD" ||
+        t.includes("CHARGE ACCOUNT") ||
+        t.includes("FLEXIBLE SPENDING"))
+    )
+      return true;
+  }
+  return false;
+}
 
 function mapBureaus(fn: (b: Bureau) => BureauGrade): Record<Bureau, BureauGrade> {
   return {

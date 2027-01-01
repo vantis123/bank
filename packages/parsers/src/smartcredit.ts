@@ -3,7 +3,8 @@
  *
  * The /reports/3b page renders bureau names (TransUnion®, Experian®, Equifax®)
  * stacked above three score values, a "Credit Report Date" field, an
- * "Account History" section with per-account rows, and an "Inquiries" section.
+ * "Account History" section with per-account rows (3-column per-bureau layout),
+ * and an "Inquiries" section followed by "Creditor Contacts".
  *
  * This is a DIFFERENT layout from the FSN ConsumerDirect engine — parseFSNAny
  * returns null/0 on this text.
@@ -28,8 +29,15 @@ import {
 
 const BUREAU_ORDER: readonly Bureau[] = ["transunion", "experian", "equifax"] as const;
 
-const BUREAU_HEADER_RE =
-  /TransUnion|Experian|Equifax/gi;
+function stripBureauSymbols(s: string): string {
+  return s.replace(/[®™]/g, "").trim();
+}
+
+const BUREAU_HEADER_RE = /^(TransUnion|Experian|Equifax)[®™]?$/i;
+
+function isBureauHeader(line: string): boolean {
+  return BUREAU_HEADER_RE.test(line.trim());
+}
 
 function emptyReport(): CreditReport {
   return {
@@ -72,14 +80,12 @@ export function parseSmartCredit(text: string): CreditReport {
   parseSummaryStats(lines, report);
   parseAccountHistory(lines, report);
   parseInquiries(lines, report);
+  computeAverageAge(report);
 
   return report;
 }
 
 function parseScores(lines: string[], report: CreditReport): void {
-  // Bureau names appear stacked (TransUnion, Experian, Equifax) THEN three
-  // score values in that same TU, EX, EQ order.  Collect all bureau-name
-  // positions, then read the scores that follow the last name.
   const trimmed = lines.map((l) => l.trim());
   const bureauMap: Record<string, Bureau> = {
     transunion: "transunion",
@@ -90,7 +96,7 @@ function parseScores(lines: string[], report: CreditReport): void {
   const nameIndices: number[] = [];
   const nameOrder: Bureau[] = [];
   for (let i = 0; i < trimmed.length; i++) {
-    const stripped = (trimmed[i] ?? "").replace(/[®™]/g, "").toLowerCase().trim();
+    const stripped = stripBureauSymbols(trimmed[i] ?? "").toLowerCase();
     if (bureauMap[stripped] && nameOrder.length < 3) {
       nameIndices.push(i);
       nameOrder.push(bureauMap[stripped]!);
@@ -99,7 +105,6 @@ function parseScores(lines: string[], report: CreditReport): void {
 
   if (nameIndices.length < 3) return;
 
-  // Scores follow after the last stacked bureau name
   const searchStart = nameIndices[nameIndices.length - 1]! + 1;
   let assigned = 0;
   for (let i = searchStart; i < trimmed.length && assigned < 3; i++) {
@@ -117,7 +122,6 @@ function parseScores(lines: string[], report: CreditReport): void {
 function parseReportDate(lines: string[], report: CreditReport): void {
   for (let i = 0; i < lines.length; i++) {
     if (/Credit Report Date/i.test(lines[i] ?? "")) {
-      // Date is on the same line or next non-empty line
       const sameLine = (lines[i] ?? "").replace(/Credit Report Date[:\s]*/i, "").trim();
       if (sameLine) {
         report.reportDate = sameLine;
@@ -136,149 +140,51 @@ function parseReportDate(lines: string[], report: CreditReport): void {
 
 function parseSummaryStats(lines: string[], report: CreditReport): void {
   const trimmed = lines.map((l) => (l ?? "").trim());
-  const summaryFields: Array<{ label: string; field: keyof BureauSummary; isDollar?: boolean }> = [
-    { label: "Total Accounts", field: "totalAccounts" },
-    { label: "Open Accounts", field: "openAccounts" },
-    { label: "Closed Accounts", field: "closedAccounts" },
-    { label: "Total Balances", field: "totalBalance", isDollar: true },
-    { label: "Total Credit Limit", field: "totalCreditLimit", isDollar: true },
-    { label: "Inquiries", field: "inquiries" },
+
+  const summaryFields: Array<{
+    labels: string[];
+    field: keyof BureauSummary;
+    isDollar?: boolean;
+  }> = [
+    { labels: ["Total Accounts"], field: "totalAccounts" },
+    { labels: ["Open Accounts"], field: "openAccounts" },
+    { labels: ["Closed Accounts"], field: "closedAccounts" },
+    { labels: ["Total Balances", "Balances"], field: "totalBalance", isDollar: true },
+    { labels: ["Total Credit Limit"], field: "totalCreditLimit", isDollar: true },
+    { labels: ["Inquiries", "Inquiries (2 Years)"], field: "inquiries" },
   ];
 
-  for (const { label, field, isDollar } of summaryFields) {
-    // Try each occurrence of this label; use the first one that yields 3 numeric values.
-    for (let i = 0; i < trimmed.length; i++) {
-      if (trimmed[i] !== label) continue;
-      const values: { bureau: Bureau; n: number }[] = [];
-      for (let j = i + 1; j < trimmed.length && values.length < 3; j++) {
-        const val = trimmed[j] ?? "";
-        if (!val) continue;
-        if (summaryFields.some((f) => f.label === val) || /^Account History$/i.test(val)) break;
-        const bureau = BUREAU_ORDER[values.length];
-        if (!bureau) break;
-        const n = isDollar ? parseDollar(val) : parseInt(val.replace(/[^\d]/g, ""), 10);
-        if (n !== null && Number.isFinite(n)) {
-          values.push({ bureau, n });
-        } else {
-          break;
-        }
-      }
-      if (values.length === 3) {
-        for (const { bureau, n } of values) {
-          (report.summary[bureau] as any)[field] = n;
-        }
-        break;
-      }
-    }
-  }
-}
+  const allLabels = new Set(summaryFields.flatMap((f) => f.labels));
 
-function parseAccountHistory(lines: string[], report: CreditReport): void {
-  // Use the LAST "Account History" heading — the first may be side-nav.
-  let startIdx = -1;
-  for (let i = 0; i < lines.length; i++) {
-    if (/^Account History/i.test((lines[i] ?? "").trim())) startIdx = i;
-  }
-  if (startIdx === -1) return;
-
-  // Likewise use the LAST "Inquiries" heading after the accounts section.
-  let inquiryIdx = -1;
-  for (let i = startIdx + 1; i < lines.length; i++) {
-    if (/^Inquiries$/i.test((lines[i] ?? "").trim())) inquiryIdx = i;
-  }
-  const endIdx = inquiryIdx !== -1 ? inquiryIdx : lines.length;
-  const section = lines.slice(startIdx, endIdx);
-  const trimmed = section.map((l) => l.trim());
-
-  // Split accounts on "Account Number" or "Account #" labels — each marks one account.
-  // The creditor name is the non-empty, non-label line(s) above the Account Number label.
-  const accountNumIndices: number[] = [];
-  for (let i = 0; i < trimmed.length; i++) {
-    if (trimmed[i] === "Account Number" || trimmed[i] === "Account #") {
-      accountNumIndices.push(i);
-    }
-  }
-
-  for (let a = 0; a < accountNumIndices.length; a++) {
-    const acctNumIdx = accountNumIndices[a]!;
-    const blockEnd = a + 1 < accountNumIndices.length
-      ? accountNumIndices[a + 1]!
-      : trimmed.length;
-
-    // Find creditor name: scan backwards from acctNumIdx for the first non-empty,
-    // non-label line (stop at previous block boundary or section header).
-    const prevBoundary = a > 0 ? accountNumIndices[a - 1]! : 0;
-    let creditor = "Unknown";
-    for (let j = acctNumIdx - 1; j >= prevBoundary; j--) {
-      const line = trimmed[j] ?? "";
-      if (!line) continue;
-      if (ACCOUNT_DETAIL_LABELS.has(line)) continue;
-      if (/^(Account History|Inquiries|Summary|Credit Report Date)/i.test(line)) continue;
-      creditor = line;
-      break;
-    }
-
-    // Parse fields from acctNumIdx through blockEnd
-    const fields: Map<string, string> = new Map();
-    for (let j = acctNumIdx; j < blockEnd; j++) {
-      const line = trimmed[j] ?? "";
-      if (!line) continue;
-      for (const label of ACCOUNT_DETAIL_LABELS) {
-        if (line === label || line.startsWith(label + ":") || line.startsWith(label + "\t")) {
-          const valueOnLine = line.slice(label.length).replace(/^[:\s]+/, "").trim();
-          if (valueOnLine) {
-            if (!fields.has(label)) fields.set(label, valueOnLine);
+  for (const { labels, field, isDollar } of summaryFields) {
+    let found = false;
+    for (const label of labels) {
+      if (found) break;
+      for (let i = 0; i < trimmed.length; i++) {
+        if (trimmed[i] !== label) continue;
+        const values: { bureau: Bureau; n: number }[] = [];
+        for (let j = i + 1; j < trimmed.length && values.length < 3; j++) {
+          const val = trimmed[j] ?? "";
+          if (!val) continue;
+          if (allLabels.has(val) || /^Account History$/i.test(val)) break;
+          const bureau = BUREAU_ORDER[values.length];
+          if (!bureau) break;
+          const n = isDollar ? parseDollar(val) : parseInt(val.replace(/[^\d]/g, ""), 10);
+          if (n !== null && Number.isFinite(n)) {
+            values.push({ bureau, n });
           } else {
-            // Value on the next non-empty line
-            for (let k = j + 1; k < blockEnd; k++) {
-              const val = (trimmed[k] ?? "").trim();
-              if (val && !ACCOUNT_DETAIL_LABELS.has(val)) {
-                if (!fields.has(label)) fields.set(label, val);
-                break;
-              }
-              if (ACCOUNT_DETAIL_LABELS.has(val)) break;
-            }
+            break;
           }
+        }
+        if (values.length === 3) {
+          for (const { bureau, n } of values) {
+            (report.summary[bureau] as any)[field] = n;
+          }
+          found = true;
           break;
         }
       }
     }
-
-    const getField = (label: string): string | undefined => fields.get(label);
-
-    const detail: BureauAccountDetail = {
-      accountNumber: getField("Account #") || getField("Account Number"),
-      accountType: getField("Account Type"),
-      accountStatus: getField("Account Status") || getField("Payment Status"),
-      accountCondition: getField("Condition"),
-      dateOpened: getField("Date Opened"),
-      dateClosed: getField("Date Closed") || getField("Closed Date"),
-      balance: parseDollar(getField("Balance") || getField("Balance Owed")),
-      creditLimit: parseDollar(getField("Credit Limit")),
-      highCredit: parseDollar(getField("High Credit") || getField("High Balance")),
-      monthlyPayment: parseDollar(getField("Monthly Payment")),
-      pastDue: parseDollar(getField("Past Due")),
-      paymentStatus: getField("Payment Status"),
-      lastReported: getField("Last Reported"),
-    };
-
-    const bureaus: Partial<Record<Bureau, BureauAccountDetail>> = {};
-    for (const bureau of BUREAU_ORDER) {
-      bureaus[bureau] = { ...detail };
-    }
-
-    const perBureauCat: Partial<Record<Bureau, AccountCategory>> = {};
-    for (const bureau of BUREAU_ORDER) {
-      perBureauCat[bureau] = categorizeBureau(bureaus[bureau]!);
-    }
-
-    const category = rollupCategory(perBureauCat);
-    report.accounts.push({
-      creditor,
-      category,
-      isNegative: isNegativeCategory(category),
-      bureaus,
-    });
   }
 }
 
@@ -294,7 +200,9 @@ const ACCOUNT_DETAIL_LABELS = new Set([
   "High Credit",
   "High Balance",
   "Monthly Payment",
+  "Payment Amount",
   "Past Due",
+  "Past Due Amount",
   "Payment Status",
   "Last Reported",
   "Date Closed",
@@ -302,18 +210,181 @@ const ACCOUNT_DETAIL_LABELS = new Set([
   "Condition",
 ]);
 
-function parseInquiries(lines: string[], report: CreditReport): void {
-  // Use the LAST "Inquiries" heading — the first may be side-nav.
+function parseAccountHistory(lines: string[], report: CreditReport): void {
   let startIdx = -1;
   for (let i = 0; i < lines.length; i++) {
-    if (/^Inquiries$/i.test((lines[i] ?? "").trim())) startIdx = i;
+    if (/^Account History$/i.test((lines[i] ?? "").trim())) startIdx = i;
+  }
+  if (startIdx === -1) return;
+
+  let inquiryIdx = -1;
+  for (let i = startIdx + 1; i < lines.length; i++) {
+    if (/^Inquiries(\s|$)/i.test((lines[i] ?? "").trim())) inquiryIdx = i;
+  }
+  const endIdx = inquiryIdx !== -1 ? inquiryIdx : lines.length;
+  const section = lines.slice(startIdx, endIdx);
+  const trimmed = section.map((l) => l.trim());
+
+  const accountNumIndices: number[] = [];
+  for (let i = 0; i < trimmed.length; i++) {
+    if (trimmed[i] === "Account Number" || trimmed[i] === "Account #") {
+      accountNumIndices.push(i);
+    }
+  }
+
+  for (let a = 0; a < accountNumIndices.length; a++) {
+    const acctNumIdx = accountNumIndices[a]!;
+    const blockEnd = a + 1 < accountNumIndices.length
+      ? accountNumIndices[a + 1]!
+      : trimmed.length;
+
+    const prevBoundary = a > 0 ? accountNumIndices[a - 1]! : 0;
+    let creditor = "Unknown";
+    for (let j = acctNumIdx - 1; j >= prevBoundary; j--) {
+      const line = trimmed[j] ?? "";
+      if (!line) continue;
+      if (ACCOUNT_DETAIL_LABELS.has(line)) continue;
+      if (/^(Account History|Inquiries|Summary|Credit Report Date)/i.test(line)) continue;
+      if (isBureauHeader(line)) continue;
+      if (/^(Recently|Newly)\s+Added$/i.test(line)) continue;
+      if (/\d+%\s*utilization/i.test(line)) continue;
+      creditor = line.replace(/\s+[*#X]{2,}\d{2,}$/, "").trim() || line;
+      break;
+    }
+
+    const fields: Map<string, string[]> = new Map();
+    for (let j = acctNumIdx; j < blockEnd; j++) {
+      const line = trimmed[j] ?? "";
+      if (!line) continue;
+      for (const label of ACCOUNT_DETAIL_LABELS) {
+        if (line === label || line.startsWith(label + ":") || line.startsWith(label + "\t")) {
+          if (fields.has(label)) break;
+
+          const valueOnLine = line.slice(label.length).replace(/^[:\s]+/, "").trim();
+          if (valueOnLine) {
+            fields.set(label, [valueOnLine]);
+          } else {
+            const values: string[] = [];
+            for (let k = j + 1; k < blockEnd && values.length < 3; k++) {
+              const val = (trimmed[k] ?? "").trim();
+              if (!val) continue;
+              if (ACCOUNT_DETAIL_LABELS.has(val)) break;
+              if (isBureauHeader(val)) break;
+              if (/^(Recently|Newly)\s+Added$/i.test(val)) break;
+              values.push(val);
+            }
+            if (values.length > 0) {
+              fields.set(label, values);
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    const getField = (labels: string[], bureauIdx: number): string | undefined => {
+      for (const label of labels) {
+        const vals = fields.get(label);
+        if (!vals) continue;
+        if (vals.length === 1) return vals[0];
+        const val = vals[bureauIdx];
+        if (!val) return undefined;
+        if (/^[—–\-]{1,4}$/.test(val)) return undefined;
+        return val;
+      }
+      return undefined;
+    };
+
+    const getDollar = (labels: string[], bureauIdx: number): number | null => {
+      return parseDollar(getField(labels, bureauIdx));
+    };
+
+    const bureaus: Partial<Record<Bureau, BureauAccountDetail>> = {};
+    let anyBureauHasData = false;
+
+    for (let bIdx = 0; bIdx < BUREAU_ORDER.length; bIdx++) {
+      const bureau = BUREAU_ORDER[bIdx]!;
+
+      const acctNum = getField(["Account #", "Account Number"], bIdx);
+      const rawType = getField(["Account Type"], bIdx);
+      const acctType = normalizeAccountType(rawType);
+      const acctStatus = getField(["Account Status"], bIdx);
+      const dateOpened = getField(["Date Opened"], bIdx);
+      const dateClosed = getField(["Date Closed", "Closed Date"], bIdx);
+      const balance = getDollar(["Balance", "Balance Owed"], bIdx);
+      const creditLimit = getDollar(["Credit Limit"], bIdx);
+      const highCredit = getDollar(["High Credit", "High Balance"], bIdx);
+      const monthlyPayment = getDollar(["Monthly Payment", "Payment Amount"], bIdx);
+      const pastDue = getDollar(["Past Due", "Past Due Amount"], bIdx);
+      const paymentStatus = getField(["Payment Status"], bIdx);
+      const lastReported = getField(["Last Reported"], bIdx);
+      const condition = getField(["Condition"], bIdx);
+
+      const hasData = acctNum || acctType || acctStatus || dateOpened ||
+        balance !== null || creditLimit !== null || paymentStatus;
+
+      if (!hasData) continue;
+
+      anyBureauHasData = true;
+      bureaus[bureau] = {
+        accountNumber: acctNum,
+        accountType: acctType,
+        accountStatus: acctStatus,
+        accountCondition: condition,
+        dateOpened,
+        dateClosed,
+        balance,
+        creditLimit,
+        highCredit,
+        monthlyPayment,
+        pastDue,
+        paymentStatus,
+        lastReported,
+      };
+    }
+
+    if (!anyBureauHasData) continue;
+
+    const perBureauCat: Partial<Record<Bureau, AccountCategory>> = {};
+    for (const bureau of BUREAU_ORDER) {
+      if (bureaus[bureau]) {
+        perBureauCat[bureau] = categorizeBureau(bureaus[bureau]!);
+      }
+    }
+
+    const category = rollupCategory(perBureauCat);
+    report.accounts.push({
+      creditor,
+      category,
+      isNegative: isNegativeCategory(category),
+      bureaus,
+    });
+  }
+}
+
+function normalizeAccountType(raw: string | undefined): string | undefined {
+  if (!raw) return raw;
+  const lower = raw.toLowerCase();
+  if (
+    lower === "credit card" ||
+    lower === "flexible spending credit card" ||
+    lower === "charge account"
+  ) {
+    return "Revolving";
+  }
+  return raw;
+}
+
+function parseInquiries(lines: string[], report: CreditReport): void {
+  let startIdx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^Inquiries(\s|$)/i.test((lines[i] ?? "").trim())) startIdx = i;
   }
   if (startIdx === -1) return;
 
   const section = lines.slice(startIdx + 1);
   const trimmed = section.map((l) => l.trim());
 
-  // Inquiries section has creditor + date pairs, sometimes with bureau context
   let currentBureau: Bureau = "transunion";
   const bureauMap: Record<string, Bureau> = {
     transunion: "transunion",
@@ -323,26 +394,71 @@ function parseInquiries(lines: string[], report: CreditReport): void {
 
   for (let i = 0; i < trimmed.length; i++) {
     const line = trimmed[i] ?? "";
-    const stripped = line.replace(/[®™]/g, "").toLowerCase().trim();
+
+    if (/^Creditor Contacts/i.test(line)) break;
+
+    const stripped = stripBureauSymbols(line).toLowerCase();
 
     if (bureauMap[stripped]) {
       currentBureau = bureauMap[stripped]!;
       continue;
     }
 
-    // Look for date patterns like "MM/DD/YYYY" or "MM-DD-YYYY"
     const dateMatch = line.match(/(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/);
     if (dateMatch && i > 0) {
-      const creditor = trimmed[i - 1] ?? "Unknown";
-      // Only add if previous line wasn't a date or bureau header
-      if (creditor && !creditor.match(/^\d{1,2}[\/\-]/) && !bureauMap[creditor.toLowerCase()]) {
+      const creditorLine = trimmed[i - 1] ?? "Unknown";
+      const creditorStripped = stripBureauSymbols(creditorLine).toLowerCase();
+      if (
+        creditorLine &&
+        !creditorLine.match(/^\d{1,2}[\/\-]/) &&
+        !bureauMap[creditorStripped] &&
+        !/^Creditor Contacts/i.test(creditorLine)
+      ) {
         report.inquiries.push({
           bureau: currentBureau,
-          creditor,
+          creditor: creditorLine,
           date: dateMatch[1]!,
           type: "hard",
         });
       }
+    }
+  }
+}
+
+function computeAverageAge(report: CreditReport): void {
+  let refDate = new Date();
+  if (report.reportDate) {
+    const parts = report.reportDate.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (parts) {
+      refDate = new Date(
+        parseInt(parts[3]!, 10),
+        parseInt(parts[1]!, 10) - 1,
+        parseInt(parts[2]!, 10),
+      );
+    }
+  }
+
+  for (const bureau of BUREAU_ORDER) {
+    const ages: number[] = [];
+    for (const account of report.accounts) {
+      const detail = account.bureaus[bureau];
+      if (!detail?.dateOpened) continue;
+      const parts = detail.dateOpened.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (!parts) continue;
+      const opened = new Date(
+        parseInt(parts[3]!, 10),
+        parseInt(parts[1]!, 10) - 1,
+        parseInt(parts[2]!, 10),
+      );
+      const months =
+        (refDate.getFullYear() - opened.getFullYear()) * 12 +
+        (refDate.getMonth() - opened.getMonth());
+      if (months >= 0) ages.push(months);
+    }
+    if (ages.length > 0) {
+      report.summary[bureau].averageAgeMonths = Math.round(
+        ages.reduce((sum, a) => sum + a, 0) / ages.length,
+      );
     }
   }
 }

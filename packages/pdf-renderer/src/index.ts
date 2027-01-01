@@ -203,8 +203,8 @@ function negativeCard(a: Account) {
 }
 
 const POSITIVES_CAP = 20;
-const POSITIVES_FIRST_PAGE = 4; // section header takes space, fewer cards
-const POSITIVES_CONT_PAGE = 5;  // continuation pages have just a header, more cards
+const POSITIVES_FIRST_PAGE = 3; // section header takes space, fewer cards
+const POSITIVES_CONT_PAGE = 3;  // keep cards from overlapping the footer
 
 function buildPositives(report: CreditReport) {
   // Only open accounts in good standing. No closed-paid filler, no aggregate stats.
