@@ -78,9 +78,10 @@ function parseArgs(argv: string[]): CliOpts {
   let text: string;
   let posItems: PositionedItem[] | undefined;
   if (fixturePath.endsWith(".pdf")) {
-    const pdfParse = (await import("pdf-parse")).default;
+    const { PDFParse } = await import("pdf-parse");
     const buf = await readFile(fixturePath);
-    const result = await pdfParse(buf);
+    const parser = new PDFParse({ data: new Uint8Array(buf) });
+    const result = await parser.getText();
     text = result.text;
     try { posItems = await extractPdfPositionedItems(fixturePath); } catch { /* text fallback */ }
   } else {
