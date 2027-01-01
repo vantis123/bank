@@ -248,21 +248,24 @@ function buildNegativePages(
   const negList = negListFull.slice(0, NEG_SUMMARY_CAP);
   const negListOverflow = Math.max(0, negListFull.length - NEG_SUMMARY_CAP);
 
-  // Space budget in abstract "slots". A page has ~PAGE_SLOTS usable slots.
-  // First page loses slots to section header + summary list.
   const PAGE_SLOTS = 18;
-  const HEADER_COST = 4;       // section label + title + rule
-  const SUMMARY_COST_BASE = 2; // summary box header
+  const HEADER_COST = 4;
+  const SUMMARY_COST_BASE = 2;
   const SUMMARY_PER_ITEM = 0.35;
-  const CARD_COST = 5;         // each detail card ≈ 5 slots (conservative)
-  const INQ_HEADER_COST = 2;   // "Inquiries (N)" + table header row
-  const INQ_ROW_COST = 0.7;    // each inquiry table row
+  const CARD_COST = 5;
+  const INQ_HEADER_COST = 2;
+  const INQ_ROW_COST = 0.7;
 
   const pages: NegPage[] = [];
   let cardIdx = 0;
   let inqIdx = 0;
   let firstPage = true;
   let inqHeaderShown = false;
+
+  // When the summary is capped (>15 negatives), the summary alone fills most
+  // of the first page. Give it a dedicated page so detail cards never share
+  // space with the summary and risk overlapping the footer.
+  const summaryNeedsOwnPage = negListOverflow > 0;
 
   while (cardIdx < allCards.length || inqIdx < allInq.length) {
     let budget = PAGE_SLOTS;
@@ -272,16 +275,19 @@ function buildNegativePages(
     if (isFirst) budget -= HEADER_COST;
     if (showSummary) budget -= SUMMARY_COST_BASE + negList.length * SUMMARY_PER_ITEM + (negListOverflow > 0 ? 1 : 0);
 
-    // Fill with cards first
+    // When the summary overflows, emit it alone on the first page — no cards.
+    const skipCardsThisPage = showSummary && summaryNeedsOwnPage;
+
     const pageCards: typeof allCards = [];
-    while (cardIdx < allCards.length && budget >= CARD_COST) {
-      pageCards.push(allCards[cardIdx++]);
-      budget -= CARD_COST;
+    if (!skipCardsThisPage) {
+      while (cardIdx < allCards.length && budget >= CARD_COST) {
+        pageCards.push(allCards[cardIdx++]);
+        budget -= CARD_COST;
+      }
     }
 
-    // Fill remaining space with inquiries
     const pageInq: typeof allInq = [];
-    if (cardIdx >= allCards.length && inqIdx < allInq.length) {
+    if (!skipCardsThisPage && cardIdx >= allCards.length && inqIdx < allInq.length) {
       if (!inqHeaderShown) budget -= INQ_HEADER_COST;
       while (inqIdx < allInq.length && budget >= INQ_ROW_COST) {
         pageInq.push(allInq[inqIdx++]);

@@ -20,7 +20,7 @@ const OUT_PDF = resolve(DIST, "pagination-stress.pdf");
 const BUREAU_KEYS: Bureau[] = ["equifax", "experian", "transunion"];
 
 function fakeNegative(i: number): Account {
-  const creditor = i === 0 ? "498400**" : `Fake Creditor ${i + 1}`;
+  const creditor = i === 0 ? "000000**" : `Fake Creditor ${i + 1}`;
   const bureaus: Account["bureaus"] = {};
   for (const b of BUREAU_KEYS) {
     bureaus[b] = {
@@ -105,9 +105,9 @@ function fakeScorecard(): Scorecard {
 
   let pass = true;
 
-  // Check masked creditor fallback (item 0 is "498400**" → should render as "Unnamed account")
+  // Check masked creditor fallback (item 0 is "000000**" → should render as "Unnamed account")
   if (!pdfText.includes("Unnamed account")) {
-    console.log("FAIL: masked creditor '498400**' not rendered as 'Unnamed account'");
+    console.log("FAIL: masked creditor '000000**' not rendered as 'Unnamed account'");
     pass = false;
   } else {
     console.log("✅ Masked creditor rendered as 'Unnamed account'");
@@ -141,64 +141,54 @@ function fakeScorecard(): Scorecard {
     console.log("✅ Summary list shows truncation note for overflow items");
   }
 
-  // Validate no summary row overlaps the footer using pdftotext -bbox
+  // Validate no content overlaps the footer using pdftotext -bbox.
+  // Check ALL words on every page (not just known keywords) — anything below
+  // the footer line that isn't part of the footer itself is a FAIL.
   let bboxXml: string;
   try {
     bboxXml = execSync(`pdftotext -bbox "${OUT_PDF}" -`, { encoding: "utf8" });
   } catch {
-    console.log("⚠ pdftotext -bbox not available — skipping footer overlap check");
-    if (!pass) process.exit(1);
-    console.log("\n✅ Pagination stress test PASSED");
-    return;
+    console.log("FAIL: pdftotext -bbox not available — footer overlap check cannot run");
+    process.exit(1);
   }
 
-  // Letter page height = 792pt. Footer starts at ~0.3in from bottom = 792 - 21.6 = 770.4pt.
-  // The footer border-top sits at about bottom 0.3in + 0.1in padding = 0.4in from bottom = 792 - 28.8 = 763.2pt.
-  const FOOTER_TOP_PT = 756; // conservative: anything below this is in the footer zone
-  const PAGE_HEIGHT = 792;
+  // Letter page = 792pt. Footer border-top ≈ 0.5in from bottom = 792 - 36 = 756pt.
+  const FOOTER_TOP_PT = 756;
 
-  // Parse bbox XML to find pages and their word positions
   const pageRegex = /<page width="[\d.]+" height="([\d.]+)">([\s\S]*?)<\/page>/g;
   let pageMatch: RegExpExecArray | null;
   let pageIdx = 0;
   const wordRegex = /<word xMin="[\d.]+" yMin="([\d.]+)" xMax="[\d.]+" yMax="([\d.]+)">(.*?)<\/word>/g;
 
+  // Words that belong to the footer itself — checked per-page.
+  const FOOTER_WORDS = new Set([
+    "Page", "of", "·", "Bank", "Intelligence", "Report",
+    "Prepared", "by", "Test", "Pagination", "Client",
+  ]);
+
   while ((pageMatch = pageRegex.exec(bboxXml)) !== null) {
     pageIdx++;
-    // Only check neg-summary pages (pages 4+, which are the negativePages)
+    // Pages 1-3 are cover/criteria/path — only check content pages (4+).
     if (pageIdx < 4) continue;
 
     const pageContent = pageMatch[2];
     let wordMatch: RegExpExecArray | null;
     wordRegex.lastIndex = 0;
 
-    // Collect words in the footer zone that are NOT part of the footer itself
-    // Footer contains "Page N of M", "Prepared by", etc.
-    const footerZoneWords: Array<{ text: string; yMax: number }> = [];
     while ((wordMatch = wordRegex.exec(pageContent)) !== null) {
       const yMax = parseFloat(wordMatch[2]);
       const text = wordMatch[3];
-      if (yMax > FOOTER_TOP_PT) {
-        footerZoneWords.push({ text, yMax });
-      }
-    }
+      if (yMax <= FOOTER_TOP_PT) continue;
 
-    // Filter out actual footer text (Page, of, Prepared, by, etc.)
-    const footerWords = new Set(["Page", "of", "·", "Bank", "Intelligence", "Report", "Prepared", "by", "Test"]);
-    const nonFooterInZone = footerZoneWords.filter(
-      (w) => !footerWords.has(w.text) && !/^\d+$/.test(w.text)
-    );
+      // Skip known footer tokens and bare page numbers.
+      if (FOOTER_WORDS.has(text) || /^\d+$/.test(text)) continue;
 
-    // Check if any neg-list creditor names appear in the footer zone
-    for (const w of nonFooterInZone) {
-      if (w.text.includes("Creditor") || w.text.includes("Collection") || w.text.includes("Charge")) {
-        console.log(`FAIL: page ${pageIdx} has summary content "${w.text}" below footer line (yMax=${w.yMax.toFixed(1)}pt, limit=${FOOTER_TOP_PT}pt)`);
-        pass = false;
-      }
+      console.log(`FAIL: page ${pageIdx} has non-footer content "${text}" below footer line (yMax=${yMax.toFixed(1)}pt, limit=${FOOTER_TOP_PT}pt)`);
+      pass = false;
     }
   }
 
-  if (pass) console.log("✅ No summary rows overlap the footer zone");
+  if (pass) console.log("✅ No content overlaps the footer zone on any page");
 
   if (!pass) {
     process.exit(1);
