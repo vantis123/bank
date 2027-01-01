@@ -75,14 +75,23 @@ function parseArgs(argv: string[]): CliOpts {
   await mkdir(DIST, { recursive: true });
 
   console.log(`\n[1/4] Reading: ${fixturePath}`);
-  const text = await readFile(fixturePath, "utf8");
+  let text: string;
+  let posItems: PositionedItem[] | undefined;
+  if (fixturePath.endsWith(".pdf")) {
+    const pdfParse = (await import("pdf-parse")).default;
+    const buf = await readFile(fixturePath);
+    const result = await pdfParse(buf);
+    text = result.text;
+    try { posItems = await extractPdfPositionedItems(fixturePath); } catch { /* text fallback */ }
+  } else {
+    text = await readFile(fixturePath, "utf8");
+    if (platform !== "iiq" && platform !== "smartcredit" && isFSNPdfFormat(text)) {
+      try { posItems = await extractPdfPositionedItems(fixturePath); } catch { /* text fallback */ }
+    }
+  }
   console.log(`      ${text.length.toLocaleString()} chars · platform=${platform}`);
 
   console.log(`\n[2/4] Parsing…`);
-  let posItems: PositionedItem[] | undefined;
-  if (platform !== "iiq" && platform !== "smartcredit" && fixturePath.endsWith(".pdf") && isFSNPdfFormat(text)) {
-    try { posItems = await extractPdfPositionedItems(fixturePath); } catch { /* text fallback */ }
-  }
   const report = platform === "smartcredit" ? parseSmartCredit(text) : platform === "iiq" ? parseIIQ(text) : parseFSNAny(text, posItems);
   console.log(
     `      Scores: EQ=${report.scores.equifax ?? "—"} EX=${report.scores.experian ?? "—"} TU=${report.scores.transunion ?? "—"}`

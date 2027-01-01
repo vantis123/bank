@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 
-import { parseFSNAny, parseIIQ, isFSNPdfFormat, extractPdfPositionedItems } from "@bank/parsers";
+import { parseFSNAny, parseIIQ, parseSmartCredit, looksLikeSmartCredit3B, isFSNPdfFormat, extractPdfPositionedItems } from "@bank/parsers";
 import type { PositionedItem } from "@bank/parsers";
 import { computeScorecard } from "@bank/funding-rules";
 import { renderBankPdf } from "@bank/pdf-renderer";
@@ -87,9 +87,17 @@ app.post("/api/run", async (req, res) => {
     if (body.platform !== "iiq" && cap.pdfPath && isFSNPdfFormat(cap.text)) {
       try { posItems = await extractPdfPositionedItems(cap.pdfPath); } catch { /* fall back to text */ }
     }
-    const report =
-      body.platform === "iiq" ? parseIIQ(cap.text) : parseFSNAny(cap.text, posItems);
-    if (body.platform === "smartcredit") report.platform = "smartcredit";
+    let report;
+    if (body.platform === "iiq") {
+      report = parseIIQ(cap.text);
+    } else if (body.platform === "smartcredit") {
+      report = looksLikeSmartCredit3B(cap.text)
+        ? parseSmartCredit(cap.text)
+        : parseFSNAny(cap.text, posItems);
+      report.platform = "smartcredit";
+    } else {
+      report = parseFSNAny(cap.text, posItems);
+    }
     if (body.platform === "freezecard") report.platform = "freezecard";
 
     const hasScores = report.scores.transunion || report.scores.experian || report.scores.equifax;
