@@ -11,7 +11,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
-import { parseFSN } from "@bank/parsers";
+import { parseFSNAny } from "@bank/parsers";
 import { computeScorecard } from "@bank/funding-rules";
 import { renderBankPdf } from "../src/index.ts";
 
@@ -33,7 +33,7 @@ const OUT_PDF = resolve(OUT_DIR, "sample-bank-report.pdf");
   console.log(`      ${text.length.toLocaleString()} chars loaded`);
 
   console.log("\n[2/4] Parsing FSN credit report…");
-  const report = parseFSN(text);
+  const report = parseFSNAny(text);
   console.log(`      Platform: ${report.platform}`);
   console.log(`      Report date: ${report.reportDate ?? "unknown"}`);
   console.log(

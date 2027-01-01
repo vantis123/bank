@@ -26,6 +26,7 @@ packages/parsers/fixtures/*.txt
 packages/parsers/fixtures/*.json
 packages/parsers/fixtures/*.pdf
 !packages/parsers/fixtures/.gitkeep
+!packages/parsers/fixtures/fsn-sample.txt
 
 # Playwright artifacts
 playwright-report/

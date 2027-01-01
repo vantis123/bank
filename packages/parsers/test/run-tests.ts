@@ -9,7 +9,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseIIQ } from "../src/iiq.ts";
-import { parseFSN } from "../src/fsn.ts";
+import { parseFSNAny } from "../src/index.ts";
 import type { CreditReport } from "../src/types.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -108,7 +108,7 @@ const fsnFixture = resolve(FIXTURES, "fsn-sample.txt");
 if (existsSync(fsnFixture)) {
   console.log("\nRunning FSN parser tests against sample report...");
   const fsnText = readFileSync(fsnFixture, "utf-8");
-  const fsnReport = parseFSN(fsnText);
+  const fsnReport = parseFSNAny(fsnText);
   summarize("FSN — Sample Client", fsnReport);
 
   assert(fsnReport.platform === "fsn", "FSN platform set");
