@@ -601,7 +601,7 @@ function typeLabel(a: Account): string {
   return `Account · ${statusLabel}`;
 }
 
-function deriveStatusLabel(a: Account): string {
+export function deriveStatusLabel(a: Account): string {
   for (const b of BUREAU_KEYS) {
     const s = a.bureaus[b]?.accountStatus;
     if (s) {

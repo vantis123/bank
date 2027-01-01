@@ -1416,7 +1416,7 @@ const BUREAU_NAME_RE = /^(Equifax|Experian|TransUnion)\s*$/i;
 const ADDR_TOKEN_RE =
   /(?:\s+(?:PO\s+BOX\s+\d+|(?:SUITE|STE)[\s.]+\S+|\d{1,6}\s+(?:(?:N|S|E|W|NE|NW|SE|SW)\s+)?(?:[A-Za-z]+\s+){0,4}(?:ST|RD|DR|DRIVE|AVE|BLVD|TRL|TRAIL|LN|WAY|CT|PKWY|HWY|FWY|FW|CIR|CIRCLE|PL|PLZ|SQ|TER|LOOP)\b)|[,\s]\s*[A-Z]{2}\s+\d{5}).*/i;
 
-function stripInquiryAddress(raw: string): string {
+export function stripInquiryAddress(raw: string): string {
   return raw.replace(ADDR_TOKEN_RE, "").trim();
 }
 
