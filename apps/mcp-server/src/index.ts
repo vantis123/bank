@@ -7,7 +7,7 @@
  *
  *   bank_capture     login → scrape FSN/IIQ → return text + source
  *   bank_parse       text → CreditReport (auto-detects platform/format)
- *   bank_score       CreditReport → Scorecard (Phillip's 8 funding criteria)
+ *   bank_score       CreditReport → Scorecard (the 8 funding criteria)
  *   bank_render      CreditReport + Scorecard + client info → PDF on disk
  *   bank_run_full    one call: capture → parse → score → render → PDF path
  *

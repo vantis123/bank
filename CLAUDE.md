@@ -1,6 +1,6 @@
 # Bank — Project Operating Rules (for Claude)
 
-This is a standalone product repo, separate from the Arvantis Tech main repo. Built for distribution to credit pros via Phillip's Skool mentorship community.
+This is a standalone product repo, separate from the Arvantis Tech main repo. Built for distribution to credit pros via a Skool mentorship community.
 
 ## What Bank is
 
@@ -8,7 +8,7 @@ A local-first tool that:
 1. Logs into a client's credit monitoring portal (FSN + IIQ in v1, SmartCredit in v1.5)
 2. Pulls the full credit report
 3. Parses it into structured JSON (scores, summary, accounts, inquiries)
-4. Applies Phillip's funding rules to estimate personal + business funding ranges
+4. Applies funding rules to estimate personal + business funding ranges
 5. Generates a luxury Arvantis-branded PDF report
 6. Exposes both a local dashboard (for non-AI users) and an MCP server (for AI agents)
 
@@ -47,19 +47,17 @@ From the parent Arvantis Tech repo:
 
 See [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md) for the 10-phase plan. Always check current phase status before starting work.
 
-## Phillip's communication style
+## Communication style
 
 - Casual, fast, action-oriented
-- Hates over-explanation and walls of text
-- Hates unsolicited additions (deliver what was asked, stop)
-- Hates dashes in copy (use periods or commas)
-- Wants the dumb-simple fix first, not the engineering rewrite
-- Speaks via voice-to-text often — interpret loose punctuation generously
+- No over-explanation or walls of text
+- Deliver what was asked, stop
+- Dumb-simple fix first, not the engineering rewrite
 
-## Hard rules from prior conversations
+## Hard rules
 
 - No backwards-compatibility shims, no half-finished implementations
 - No comments unless the WHY is non-obvious
 - No documentation files unless explicitly requested
-- Investigate WITH Phillip before editing — don't rapid-fire guess-edits during debug
+- Investigate before editing — don't rapid-fire guess-edits during debug
 - Verify each fix takes effect before layering more

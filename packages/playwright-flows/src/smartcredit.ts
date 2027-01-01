@@ -1,9 +1,9 @@
 /**
  * SmartCredit capture flow.
  *
- * Ported from the CredStack engine's headful-stealth SmartCredit pull.
+ * Headful-stealth SmartCredit pull.
  * SmartCredit (member.smartcredit.com) uses bot detection, so we:
- *   1. Mask webdriver fingerprints (same as the proven CredStack pattern)
+ *   1. Mask webdriver fingerprints (headful stealth pattern)
  *   2. Login with email + password
  *   3. Navigate to the 3-Bureau Credit Report page
  *   4. Scroll to load all lazy content
@@ -89,7 +89,7 @@ export async function smartcreditLogin(
   username: string,
   password: string
 ): Promise<void> {
-  // Mask webdriver fingerprint before any navigation (CredStack stealth pattern)
+  // Mask webdriver fingerprint before any navigation (headful stealth pattern)
   await ctx.page.addInitScript(() => {
     Object.defineProperty(navigator, "webdriver", { get: () => undefined });
   });

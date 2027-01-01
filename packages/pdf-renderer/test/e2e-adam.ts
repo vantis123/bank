@@ -71,9 +71,9 @@ const OUT_PDF = resolve(OUT_DIR, "adam-bank-report.pdf");
     client: {
       name: "Adam Vitek",
       reportDate: report.reportDate ?? "—",
-      preparer: "Phillip Rivera",
+      preparer: "Arvantis Tech",
       phone: "(555) 555-5555",
-      email: "phillip@arvantis.tech",
+      email: "support@example.com",
     },
     outputPath: OUT_PDF,
     emitHtml: true,

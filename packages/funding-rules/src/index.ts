@@ -1,5 +1,5 @@
 /**
- * @bank/funding-rules — Phillip's funding qualification rules.
+ * @bank/funding-rules — Funding qualification rules.
  *
  * Takes a parsed CreditReport, computes a Scorecard with 8 criteria
  * graded per bureau, and a top-level verdict.
