@@ -2,14 +2,15 @@
 /**
  * @bank/mcp-server
  * ----------------
- * Stdio MCP server exposing Bank as 5 tools any MCP-aware client (Claude
+ * Stdio MCP server exposing Bank as 6 tools any MCP-aware client (Claude
  * Code / Cursor / Codex) can call:
  *
- *   bank_capture     login → scrape FSN/IIQ → return text + source
- *   bank_parse       text → CreditReport (auto-detects platform/format)
- *   bank_score       CreditReport → Scorecard (the 8 funding criteria)
- *   bank_render      CreditReport + Scorecard + client info → PDF on disk
- *   bank_run_full    one call: capture → parse → score → render → PDF path
+ *   bank_capture        login → scrape FSN/IIQ → return text + source
+ *   bank_parse          text → CreditReport (auto-detects platform/format)
+ *   bank_score          CreditReport → Scorecard (the 9 funding criteria)
+ *   bank_render         CreditReport + Scorecard + client info → PDF on disk
+ *   bank_run_full       one call: capture → parse → score → render → PDF path
+ *   bank_freeze_status  check bureau freeze/lock status via SmartCredit
  *
  * Add to ~/.claude/mcp.json:
  *   { "mcpServers": { "bank": { "command": "node", "args": ["/path/to/bank/apps/mcp-server/src/index.ts"] } } }

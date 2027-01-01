@@ -79,11 +79,17 @@ Just open the `bank-main` folder and double-click `Run Bank.command` (Mac) or `R
 
 > Need more detail or stuck somewhere? See **[INSTALL.md](INSTALL.md)** for the deep walkthrough with troubleshooting for every common issue.
 
+### Try it without a credit monitoring login
+
+Want to see what Bank does before connecting a real account? Click **"Try with sample report"** on the dashboard. It runs the full pipeline on a built-in synthetic credit report and gives you a PDF, so you can see the scorecard, verdict, and layout before pulling a live report.
+
+From the command line: `npm run demo` starts the dashboard — click the sample button to generate a report instantly.
+
 ---
 
 ## Door 2 — MCP server (for Claude Code, Cursor, etc.)
 
-Bank exposes 5 tools any MCP-compatible AI client can call. Add this to your `~/.claude/mcp.json` (or your client's equivalent):
+Bank exposes 6 tools any MCP-compatible AI client can call. Add this to your `~/.claude/mcp.json` (or your client's equivalent):
 
 ```json
 {
@@ -111,6 +117,7 @@ Claude calls `bank_run_full` automatically. ~60 seconds later it responds with t
 | `bank_score` | CreditReport → Scorecard with 9-criterion verdict |
 | `bank_render` | CreditReport + Scorecard + client info → luxury PDF |
 | `bank_run_full` | One call: capture → parse → score → render |
+| `bank_freeze_status` | Check bureau freeze/lock status via SmartCredit |
 
 ---
 
@@ -144,7 +151,7 @@ The dashboard runs on `localhost:7878`. The MCP server runs over stdio. No cloud
 bank/
 ├── apps/
 │   ├── dashboard/         Local Express + vanilla web UI
-│   └── mcp-server/        MCP stdio server (5 tools)
+│   └── mcp-server/        MCP stdio server (6 tools)
 ├── packages/
 │   ├── parsers/           FSN/IIQ/SmartCredit/FreezeCard → typed CreditReport
 │   ├── playwright-flows/  Login + capture for all 4 platforms (headed by default)
