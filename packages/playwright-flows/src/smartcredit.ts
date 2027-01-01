@@ -44,6 +44,8 @@ const SC_LOGIN_URLS = [
 ];
 
 const SC_REPORT_URLS = [
+  "https://member.smartcredit.com/reports/3b",
+  "https://member.smartcredit.com/reports/3b/classic",
   "https://member.smartcredit.com/report/3b",
   "https://member.smartcredit.com/report",
   "https://member.smartcredit.com/credit-report",
@@ -56,6 +58,12 @@ const SC_REPORT_URLS = [
   "https://member.smartcredit.com/3b-report",
   "https://www.smartcredit.com/credit-report",
   "https://www.smartcredit.com/3b-report",
+];
+
+const SPA_404_PHRASES = [
+  "this page doesn't exist",
+  "page not found",
+  "404",
 ];
 
 const BOT_PHRASES = [
@@ -71,6 +79,8 @@ const AUTH_FAIL_PHRASES = [
   "invalid email",
   "invalid password",
   "incorrect password",
+  "invalid login credentials",
+  "invalid login",
   "login failed",
   "unable to log in",
   "does not match",
@@ -116,6 +126,8 @@ export async function smartcreditLogin(
       }
 
       const userField = await findVisible(ctx.page, [
+        'input[name="loginId"]',
+        "#loginId",
         'input[name="email"]',
         'input[type="email"]',
         'input[name="username"]',
@@ -177,7 +189,10 @@ export async function smartcreditLogin(
       }
 
       const stillOnLogin =
-        finalUrl.includes("/login") || finalUrl.includes("/signin");
+        finalUrl.includes("/login") ||
+        finalUrl.includes("/signin") ||
+        finalUrl.includes("auth.smartcredit.com") ||
+        finalUrl.includes("/oauth2/authorize");
 
       // Auth-failure detection
       if (stillOnLogin && AUTH_FAIL_PHRASES.some((p) => postBody.includes(p))) {
@@ -219,18 +234,42 @@ export async function smartcreditLogin(
   throw lastErr ?? new Error("SmartCredit login failed on all known URLs");
 }
 
+async function dismissModalOverlay(ctx: FlowContext): Promise<void> {
+  try {
+    const overlay = ctx.page.locator('[data-test-id="dialog-modal-overlay"]');
+    if (await overlay.isVisible({ timeout: 2000 })) {
+      ctx.log("  -> Dismissing modal overlay");
+      await overlay.click();
+      await sleep(500);
+    }
+  } catch {}
+}
+
+function isSpa404(bodyText: string): boolean {
+  const lower = bodyText.toLowerCase();
+  return SPA_404_PHRASES.some((p) => lower.includes(p));
+}
+
 async function navigateToReport(
   ctx: FlowContext
 ): Promise<{ url: string; source: CaptureSource } | null> {
   ctx.log("  -> Looking for report link in nav");
 
-  for (const text of ["Credit Report", "3B Report", "View Full Report", "View Report"]) {
+  await dismissModalOverlay(ctx);
+
+  // Skip "View Report" — it navigates to the 1B report, not the 3B
+  for (const text of ["Credit Report", "3B Report", "View Full Report"]) {
     try {
       const el = ctx.page.getByText(text, { exact: true }).first();
       if (await el.isVisible({ timeout: 1500 })) {
         ctx.log(`  -> Clicking text: "${text}"`);
         await el.click();
         await sleep(6000);
+        const bodyText = await ctx.page.evaluate(() => document.body?.innerText || "");
+        if (isSpa404(bodyText)) {
+          ctx.log(`  -> SPA 404 after clicking "${text}", trying next`);
+          continue;
+        }
         return { url: ctx.page.url(), source: "smartcredit" };
       }
     } catch {}
@@ -245,6 +284,11 @@ async function navigateToReport(
       });
       if (resp && resp.status() < 400) {
         await sleep(4000);
+        const bodyText = await ctx.page.evaluate(() => document.body?.innerText || "");
+        if (isSpa404(bodyText)) {
+          ctx.log(`  -> SPA 404 at ${url}, trying next`);
+          continue;
+        }
         const finalUrl = ctx.page.url();
         if (!finalUrl.endsWith("/dashboard") && !finalUrl.endsWith("/login")) {
           return { url: finalUrl, source: "smartcredit" };
@@ -390,12 +434,17 @@ async function tryPrintFlow(ctx: FlowContext): Promise<PrintResult> {
     'button:has-text("Print")',
   ]) {
     try {
-      const el = page.locator(sel).first();
-      if (await el.isVisible({ timeout: 2000 })) {
-        await el.click();
-        clicked = true;
-        break;
+      const all = page.locator(sel);
+      const count = await all.count();
+      for (let i = 0; i < count; i++) {
+        const el = all.nth(i);
+        if (await el.isVisible({ timeout: 2000 })) {
+          await el.click();
+          clicked = true;
+          break;
+        }
       }
+      if (clicked) break;
     } catch {}
   }
 

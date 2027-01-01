@@ -24,6 +24,8 @@ import { mkdir } from "node:fs/promises";
 import {
   parseFSNAny,
   parseIIQ,
+  parseSmartCredit,
+  looksLikeSmartCredit3B,
   type CreditReport,
 } from "@bank/parsers";
 import { computeScorecard, type Scorecard } from "@bank/funding-rules";
@@ -48,8 +50,9 @@ const server = new McpServer(
       "only when the user wants finer control — e.g., reviewing the parsed accounts before " +
       "scoring, scoring text the user pasted manually, or rendering a report from a " +
       "previously captured fixture.\n\n" +
-      "FREEZE STATUS: For SmartCredit clients, `bank_freeze_status` reads the current " +
-      "freeze/lock state per bureau (read-only — no freeze/unfreeze actions).\n\n" +
+      "FREEZE STATUS: `bank_freeze_status` attempts to read freeze/lock state per bureau " +
+      "from SmartCredit, but SmartCredit currently has NO freeze management page — it " +
+      "will return ok:false. Direct clients to bureau websites for freeze management.\n\n" +
       "NOTE: Bank opens a real browser window during capture so the user can see it work. " +
       "All processing is local — no client data ever leaves the user's machine.",
   }
@@ -147,8 +150,17 @@ server.registerTool(
   },
   async (args) => {
     const platform = args.platform === "auto" ? detectPlatform(args.text) : args.platform;
-    const report = platform === "iiq" ? parseIIQ(args.text) : parseFSNAny(args.text);
-    if (platform === "smartcredit") report.platform = "smartcredit";
+    let report: CreditReport;
+    if (platform === "iiq") {
+      report = parseIIQ(args.text);
+    } else if (platform === "smartcredit") {
+      report = looksLikeSmartCredit3B(args.text)
+        ? parseSmartCredit(args.text)
+        : parseFSNAny(args.text);
+      report.platform = "smartcredit";
+    } else {
+      report = parseFSNAny(args.text);
+    }
     if (platform === "freezecard") report.platform = "freezecard";
     return jsonResult(report);
   }
@@ -311,9 +323,17 @@ server.registerTool(
       });
     }
 
-    const report =
-      args.platform === "iiq" ? parseIIQ(cap.text) : parseFSNAny(cap.text);
-    if (args.platform === "smartcredit") report.platform = "smartcredit";
+    let report: CreditReport;
+    if (args.platform === "iiq") {
+      report = parseIIQ(cap.text);
+    } else if (args.platform === "smartcredit") {
+      report = looksLikeSmartCredit3B(cap.text)
+        ? parseSmartCredit(cap.text)
+        : parseFSNAny(cap.text);
+      report.platform = "smartcredit";
+    } else {
+      report = parseFSNAny(cap.text);
+    }
     if (args.platform === "freezecard") report.platform = "freezecard";
     const scorecard = computeScorecard(report);
     const outPath =
@@ -355,10 +375,10 @@ server.registerTool(
   {
     title: "Check credit freeze status",
     description:
-      "Logs into SmartCredit and reads the current freeze/lock status for " +
-      "each of the three bureaus (Equifax, Experian, TransUnion). Returns " +
-      "frozen, unfrozen, locked, or unknown per bureau. Read-only — no " +
-      "freeze/unfreeze actions.",
+      "Logs into SmartCredit and attempts to read freeze/lock status. " +
+      "NOTE: SmartCredit does not currently expose a freeze management page — " +
+      "this tool will return ok:false with a message to use bureau sites directly. " +
+      "Read-only — no freeze/unfreeze actions.",
     inputSchema: {
       username: z.string().describe("SmartCredit login email"),
       password: z.string().describe("SmartCredit login password"),

@@ -38,6 +38,12 @@ const BUREAU_LABELS: Record<string, Bureau> = {
   "trans union": "transunion",
 };
 
+const SPA_404_PHRASES = [
+  "this page doesn't exist",
+  "page not found",
+  "404",
+];
+
 export async function readFreezeStatus(
   ctx: FlowContext
 ): Promise<FreezeCardResult> {
@@ -47,11 +53,32 @@ export async function readFreezeStatus(
       ok: false,
       states: [],
       warnings: ctx.warnings,
-      error: "Could not navigate to SmartCredit freeze management page",
+      error:
+        "SmartCredit has no freeze/lock management page. " +
+        "Checked Credit, Reports, Identity menus and /freeze — all return SPA 404. " +
+        "Use the bureau websites directly to manage freezes.",
     };
   }
 
   await sleep(3000);
+
+  // Detect SPA 404 on the freeze page
+  const bodyText = await ctx.page.evaluate(() =>
+    document.body?.innerText || ""
+  );
+  const bodyLower = bodyText.toLowerCase();
+  if (SPA_404_PHRASES.some((p) => bodyLower.includes(p))) {
+    return {
+      ok: false,
+      states: [],
+      warnings: ctx.warnings,
+      error:
+        "SmartCredit freeze page returned SPA 404. " +
+        "SmartCredit does not expose a freeze/lock management interface. " +
+        "Use the bureau websites directly.",
+    };
+  }
+
   await snap(ctx, ctx.page, "sc-freeze-page");
 
   const states = await parseFreezeStates(ctx);

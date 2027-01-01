@@ -18,6 +18,7 @@ export { parseIIQ } from "./iiq.ts";
 export { parseFSN } from "./fsn.ts";
 export { parseFSNLegacy, looksLikeFSNLegacy } from "./fsn-legacy.ts";
 export { parseFSNPDF, isFSNPdfFormat } from "./fsn-pdf.ts";
+export { parseSmartCredit, looksLikeSmartCredit3B } from "./smartcredit.ts";
 
 /**
  * Auto-pick FSN parser variant. Bank handles three FSN formats:
