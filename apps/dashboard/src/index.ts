@@ -123,7 +123,7 @@ app.post("/api/run", async (req, res) => {
       scorecard,
       client: {
         name: body.clientName,
-        preparer: body.preparer ?? "",
+        preparer: body.preparer ?? "Your Name",
         phone: body.phone,
         email: body.email,
       },
