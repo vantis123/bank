@@ -2,9 +2,9 @@
 
 # Bank
 
-**AI-powered funding readiness tool for credit professionals.**
+**AI-powered credit analysis tool for credit professionals.**
 
-Logs into MyFreeScoreNow, IdentityIQ, FreezeCard, or SmartCredit. Pulls the report. Grades it against 9 funding-underwriter criteria. Returns a luxury PDF with a clear verdict — *Refer to Credit Repair*, *Qualified $30K-$75K*, or *Ideal $75K+*.
+Logs into MyFreeScoreNow, IdentityIQ, FreezeCard, or SmartCredit. Pulls the report. Grades it per bureau across 9 criteria. Detects which credit-builder account types are present or missing. Returns a luxury PDF with a clear action plan.
 
 [![Bank dashboard](docs/screenshots/dashboard-form.png)](docs/screenshots/dashboard-form.png)
 
@@ -16,11 +16,11 @@ Logs into MyFreeScoreNow, IdentityIQ, FreezeCard, or SmartCredit. Pulls the repo
 
 ## Why Bank exists
 
-Most credit pros eyeball a credit report and guess at funding eligibility. That works until you scale. Bank standardizes the call:
+Most credit pros eyeball a credit report and guess at what to do next. That works until you scale. Bank standardizes the call:
 
 - Same 9 criteria, every client, every time
 - Per-bureau grading (your lowest score across bureaus matters most)
-- Verdict + funding range you can defend to a client on the call
+- See which credit builders your report is missing and what to add next
 - Luxury PDF you hand over instead of a screenshot
 
 ### Supported platforms
@@ -38,11 +38,19 @@ Two ways to use it. **Same engine.** Pick the door that fits how you work.
 
 ---
 
-## How to install Bank (5 minutes, one time)
+## Quick start
 
-You don't need to know any code. Just follow these three steps.
+### Step 1 — Get your 3-bureau credit report ($1)
 
-### Step 1 — Install Node.js (skip if you already have it)
+Bank reads your real credit report. Sign up for a MyFreeScoreNow account to get all three bureaus:
+
+→ **[Get your 3-bureau report for $1](https://app.myfreescorenow.com/enroll/C01B5894)**
+
+*$1 for the 7-day trial, then $40.95/mo. Cancel anytime by phone.*
+
+Already have a MyFreeScoreNow, IdentityIQ, SmartCredit, or FreezeCard account? Skip this step — Bank works with all of them.
+
+### Step 2 — Install Node.js (skip if you already have it)
 
 Bank runs on a free program called Node.js. Get it here:
 
@@ -50,14 +58,14 @@ Bank runs on a free program called Node.js. Get it here:
 
 Click the big green **LTS** button. Run the installer. Click *Next* through every screen. Done.
 
-### Step 2 — Download Bank
+### Step 3 — Download Bank
 
 1. At the top of this page, click the green **`< > Code`** button.
 2. In the dropdown, click **Download ZIP**.
 3. Open your **Downloads** folder. Find `bank-main.zip` and double-click it to unzip.
 4. You'll get a folder called **`bank-main`**. That's Bank.
 
-### Step 3 — Open Bank
+### Step 4 — Open Bank
 
 **On a Mac:**
 - Open the `bank-main` folder.
@@ -73,17 +81,15 @@ Click the big green **LTS** button. Run the installer. Click *Next* through ever
 - A black window opens. Wait ~3 minutes the first time (it's downloading parts).
 - Your web browser pops open to **Bank**. You're ready.
 
-### Step 4 — Every time after that
+### Step 5 — Every time after that
 
 Just open the `bank-main` folder and double-click `Run Bank.command` (Mac) or `Run Bank.bat` (Windows). It only does the long setup once.
 
 > Need more detail or stuck somewhere? See **[INSTALL.md](INSTALL.md)** for the deep walkthrough with troubleshooting for every common issue.
 
-### Try it without a credit monitoring login
+### Testing with a sample report
 
-Want to see what Bank does before connecting a real account? Click **"Try with sample report"** on the dashboard. It runs the full pipeline on a built-in synthetic credit report and gives you a PDF, so you can see the scorecard, verdict, and layout before pulling a live report.
-
-From the command line: `npm run demo` starts the dashboard — click the sample button to generate a report instantly.
+Want to verify Bank is working? Click **"Try with sample report"** on the dashboard to run the full pipeline on a built-in synthetic credit report. This generates a PDF so you can see the scorecard and layout before pulling a live report.
 
 ---
 
