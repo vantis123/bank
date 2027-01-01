@@ -222,6 +222,7 @@ interface NegPage {
   inquiries: Array<{ date: string; creditor: string; bureau: string }>;
   showSummary: boolean;
   negList: Array<{ creditor: string; categoryLabel: string }>;
+  negListOverflow: number;
   showInquiryHeader: boolean;
   isFirst: boolean;
   isLast: boolean;
@@ -237,10 +238,15 @@ function buildNegativePages(
     creditor: i.creditor,
     bureau: capitalize(i.bureau),
   }));
-  const negList = negatives.map((a) => ({
+  const negListFull = negatives.map((a) => ({
     creditor: creditorDisplayName(a),
     categoryLabel: humanCategory(a.category),
   }));
+  // Cap the summary list so it never overflows the page into the footer.
+  // Every item has its own detail card, so the overflow note says "see details below".
+  const NEG_SUMMARY_CAP = 15;
+  const negList = negListFull.slice(0, NEG_SUMMARY_CAP);
+  const negListOverflow = Math.max(0, negListFull.length - NEG_SUMMARY_CAP);
 
   // Space budget in abstract "slots". A page has ~PAGE_SLOTS usable slots.
   // First page loses slots to section header + summary list.
@@ -264,7 +270,7 @@ function buildNegativePages(
     const showSummary = firstPage && negatives.length > 0;
 
     if (isFirst) budget -= HEADER_COST;
-    if (showSummary) budget -= SUMMARY_COST_BASE + negList.length * SUMMARY_PER_ITEM;
+    if (showSummary) budget -= SUMMARY_COST_BASE + negList.length * SUMMARY_PER_ITEM + (negListOverflow > 0 ? 1 : 0);
 
     // Fill with cards first
     const pageCards: typeof allCards = [];
@@ -291,6 +297,7 @@ function buildNegativePages(
       inquiries: pageInq,
       showSummary,
       negList: showSummary ? negList : [],
+      negListOverflow: showSummary ? negListOverflow : 0,
       showInquiryHeader: showInqHeader,
       isFirst,
       isLast: cardIdx >= allCards.length && inqIdx >= allInq.length,
@@ -311,6 +318,7 @@ function buildNegativePages(
       inquiries: pageInq,
       showSummary: false,
       negList: [],
+      negListOverflow: 0,
       showInquiryHeader: true,
       isFirst: true,
       isLast: inqIdx >= allInq.length,
@@ -327,6 +335,7 @@ function buildNegativePages(
         inquiries: chunk,
         showSummary: false,
         negList: [],
+        negListOverflow: 0,
         showInquiryHeader: false,
         isFirst: false,
         isLast: inqIdx >= allInq.length,

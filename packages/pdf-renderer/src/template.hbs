@@ -678,6 +678,9 @@
       </li>
       {{/each}}
     </ul>
+    {{#if negListOverflow}}
+    <div class="neg-truncated">+ {{negListOverflow}} more — see detail cards below</div>
+    {{/if}}
   </div>
   {{/if}}
 
