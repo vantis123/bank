@@ -2,7 +2,7 @@
 
 # Bank
 
-**The funding intelligence agent for credit professionals.**
+**AI-powered funding readiness tool for credit professionals.**
 
 Logs into MyFreeScoreNow, IdentityIQ, FreezeCard, or SmartCredit. Pulls the report. Grades it against 9 funding-underwriter criteria. Returns a luxury PDF with a clear verdict — *Refer to Credit Repair*, *Qualified $30K-$75K*, or *Ideal $75K+*.
 
@@ -158,9 +158,9 @@ bank/
 
 ## Built by Arvantis Tech
 
-Bank is the first agent in a growing portfolio of AI tools for credit professionals.
+Bank is part of a growing portfolio of open-source AI tools for credit professionals.
 
-- 🌐 [app.arvantistech.com](https://app.arvantistech.com)
-- 💬 More agents shipping soon — watch this profile
+- [app.arvantistech.com](https://app.arvantistech.com)
+- More tools shipping soon — watch this profile
 
-Distributed to Arvantis mentorship community members. Not for public redistribution.
+MIT License. See [LICENSE](LICENSE).
