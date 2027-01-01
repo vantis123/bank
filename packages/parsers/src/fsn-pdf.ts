@@ -111,7 +111,7 @@ export function parseFSNPDF(text: string): CreditReport {
 function extractReportDate(lines: string[]): string | null {
   for (const raw of lines.slice(0, 30)) {
     const line = raw.trim();
-    // "Jeffrey Mendez | May 08, 2026"
+    // "Client Name | May 08, 2026"
     const m = line.match(/\|\s*([A-Z][a-z]+\s+\d{1,2},\s*\d{4})\s*$/);
     if (m && m[1]) return m[1].trim();
   }

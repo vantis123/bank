@@ -13,8 +13,8 @@ const text = Array.isArray(result.pages)
 
 console.log(`PDF: ${pdfPath}`);
 console.log(`Text length: ${text.length} chars`);
-await writeFile("/tmp/jeffrey-pdf-text.txt", text);
-console.log(`Saved to /tmp/jeffrey-pdf-text.txt`);
+await writeFile("/tmp/sample-client-pdf-text.txt", text);
+console.log(`Saved to /tmp/sample-client-pdf-text.txt`);
 console.log(`\n--- first 800 ---\n${text.slice(0, 800)}\n---`);
 
 const report = parseFSNAny(text);
