@@ -7,7 +7,7 @@
 export type Bureau = "equifax" | "experian" | "transunion";
 export const BUREAUS: readonly Bureau[] = ["equifax", "experian", "transunion"] as const;
 
-export type Platform = "fsn" | "iiq" | "smartcredit";
+export type Platform = "fsn" | "iiq" | "smartcredit" | "freezecard";
 
 /** Per-bureau score block. */
 export interface BureauScores {
