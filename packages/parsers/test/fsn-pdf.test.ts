@@ -358,6 +358,69 @@ const skAddr = skReport.personalInfo.currentAddress?.equifax ?? "";
 assert(skAddr.length > 15, `EQ address includes city/zip (got "${skAddr}")`);
 assert(!/Former/i.test(skAddr), `skeleton EQ addr does not contain Former (got "${skAddr}")`);
 
+// ── Former address overwrite bug ────────────────────────────
+
+console.log("\nFormer address overwrite (MFSN multi-address):");
+const formerAddrFixture = [
+  "Three Bureau Credit Report",
+  "Test Client | Jan 01, 2027",
+  "",
+  "Equifax1",
+  "650",
+  "Fair",
+  "Experian1",
+  "660",
+  "Fair",
+  "TransUnion1",
+  "670",
+  "Fair",
+  "",
+  "7. Personal Information",
+  "",
+  "Equifax Experian TransUnion",
+  "Name  JOHN DOE  JOHN DOE  JOHN DOE",
+  "Social Security Number  ***-**-1234  ***-**-5678  ***-**-9012",
+  "Date Of Birth  01/15/1990  01/15/1990  01/15/1990",
+  "Address  100 CURRENT ST  200 CURRENT AVE  300 CURRENT DR",
+  "HOUSTON, TX 77001  DALLAS, TX 75001  AUSTIN, TX 78701",
+  "Status Current Current Current",
+  "Date Reported 12/1/26 12/1/26 12/1/26",
+  "Information Reported Yes Yes Yes",
+  "Address  900 FORMER RD  800 FORMER LN  700 FORMER WAY",
+  "OLDTOWN, TX 70001  PASTVILLE, TX 70002  GONECITY, TX 70003",
+  "Status Former Former Former",
+  "Date Reported 06/1/25 06/1/25 06/1/25",
+  "Information Reported Yes Yes Yes",
+  "Address  555 ANCIENT BLVD  444 ANCIENT CT  333 ANCIENT PL",
+  "FARAWAY, TX 60001  DISTANT, TX 60002  NOWHERE, TX 60003",
+  "Status Former Former Former",
+  "Date Reported 01/1/24 01/1/24 01/1/24",
+  "",
+  "8. Inquiries",
+].join("\n");
+
+const faReport = parseFSNPDF(formerAddrFixture);
+assert(
+  faReport.personalInfo.currentAddress?.equifax === "100 CURRENT ST, HOUSTON, TX 77001",
+  `former-addr: EQ addr is current, not former (got "${faReport.personalInfo.currentAddress?.equifax}")`
+);
+assert(
+  faReport.personalInfo.currentAddress?.experian === "200 CURRENT AVE, DALLAS, TX 75001",
+  `former-addr: EX addr is current, not former (got "${faReport.personalInfo.currentAddress?.experian}")`
+);
+assert(
+  faReport.personalInfo.currentAddress?.transunion === "300 CURRENT DR, AUSTIN, TX 78701",
+  `former-addr: TU addr is current, not former (got "${faReport.personalInfo.currentAddress?.transunion}")`
+);
+assert(
+  !/FORMER/.test(faReport.personalInfo.currentAddress?.equifax ?? ""),
+  `former-addr: EQ addr does not contain FORMER`
+);
+assert(
+  !/ANCIENT/.test(faReport.personalInfo.currentAddress?.equifax ?? ""),
+  `former-addr: EQ addr does not contain ANCIENT`
+);
+
 // ── Summary ─────────────────────────────────────────────────────
 
 console.log(`\n${"=".repeat(50)}`);
