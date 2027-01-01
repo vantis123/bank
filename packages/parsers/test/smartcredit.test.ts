@@ -175,6 +175,61 @@ assert(report.personalInfo.birthYear?.transunion === "01/15/1990", `TU DOB = ${r
 assert(report.personalInfo.currentAddress?.transunion === "123 MAIN ST, DALLAS TX 75201", `TU addr = ${report.personalInfo.currentAddress?.transunion}`);
 assert(report.personalInfo.currentAddress?.equifax === "456 OAK AVE, PLANO TX 75024", `EQ addr = ${report.personalInfo.currentAddress?.equifax}`);
 
+// ── Address stops at Previous Addresses + placeholder fallback ──
+console.log("\nAddress: stops at Previous Addresses, placeholder fallback:");
+const stackedFixture = [
+  "Credit Monitoring",
+  "3 Bureau Credit Report",
+  "TransUnion® Experian® Equifax®",
+  "745 731 718",
+  "",
+  "Personal Information",
+  "",
+  "Name",
+  "",
+  "TEST USER",
+  "TEST USER",
+  "TEST USER",
+  "",
+  "Date of Birth",
+  "",
+  "01/15/1990",
+  "01/15/1990",
+  "01/15/1990",
+  "",
+  "Current Address",
+  "",
+  "123 MAIN ST",
+  "DALLAS TX 75201",
+  "——",
+  "——",
+  "456 OAK AVE",
+  "PLANO TX 75024",
+  "",
+  "Previous Addresses",
+  "",
+  "999 OLD RD",
+  "AUSTIN TX 78701",
+  "999 OLD RD",
+  "AUSTIN TX 78701",
+  "",
+  "Account History",
+].join("\n");
+
+const stackedReport = parseSmartCredit(stackedFixture);
+assert(stackedReport.personalInfo.currentAddress?.transunion === "123 MAIN ST, DALLAS TX 75201",
+  `stacked: TU addr = ${stackedReport.personalInfo.currentAddress?.transunion}`);
+assert(stackedReport.personalInfo.currentAddress?.equifax === "456 OAK AVE, PLANO TX 75024",
+  `stacked: EQ addr = ${stackedReport.personalInfo.currentAddress?.equifax}`);
+const exAddr = stackedReport.personalInfo.currentAddress?.experian ?? "";
+assert(exAddr !== "" && exAddr !== "——",
+  `stacked: EX addr not empty/placeholder (got "${exAddr}")`);
+assert(!/OLD RD/.test(exAddr), `stacked: EX addr does not contain previous address`);
+for (const b of ["transunion", "experian", "equifax"] as const) {
+  const addr = stackedReport.personalInfo.currentAddress?.[b] ?? "";
+  assert(!/OLD RD/.test(addr), `stacked: ${b} addr excludes previous address text`);
+}
+
 // Fix #6: averageAgeMonths computed from opened dates
 assert(report.summary.transunion.averageAgeMonths !== undefined, "TU averageAgeMonths computed");
 assert(report.summary.transunion.averageAgeMonths! > 0, `TU averageAgeMonths > 0 (got ${report.summary.transunion.averageAgeMonths})`);
