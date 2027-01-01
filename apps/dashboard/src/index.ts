@@ -16,7 +16,7 @@ import { existsSync } from "node:fs";
 
 import { parseFSNAny, parseIIQ, parseSmartCredit, looksLikeSmartCredit3B, isFSNPdfFormat, extractPdfPositionedItems } from "@bank/parsers";
 import type { PositionedItem } from "@bank/parsers";
-import { computeScorecard } from "@bank/funding-rules";
+import { computeScorecard, analyzeAccounts } from "@bank/funding-rules";
 import { renderBankPdf } from "@bank/pdf-renderer";
 import { captureFSN, captureIIQ, captureSmartCredit, captureFreezeCard } from "@bank/playwright-flows";
 
@@ -158,6 +158,7 @@ app.post("/api/run", async (req, res) => {
     }
 
     const scorecard = computeScorecard(report);
+    const advisor = analyzeAccounts(report);
 
     const fileName = `${slug(body.clientName)}-bank-report-${Date.now()}.pdf`;
     const outPath = resolve(REPORTS_DIR, fileName);
@@ -165,6 +166,7 @@ app.post("/api/run", async (req, res) => {
     await renderBankPdf({
       report,
       scorecard,
+      advisor,
       client: {
         name: body.clientName,
         preparer: body.preparer ?? "Your Name",
@@ -190,6 +192,12 @@ app.post("/api/run", async (req, res) => {
       scores: report.scores,
       captureSource: cap.source,
       captureWarnings: cap.warnings,
+      accountAdvisor: {
+        metCount: advisor.metCount,
+        totalCount: advisor.totalCount,
+        recommendations: advisor.recommendations,
+        summary: advisor.summary,
+      },
     });
   } catch (err) {
     return res.status(500).json({

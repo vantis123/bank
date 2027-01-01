@@ -16,7 +16,7 @@ import type {
   BureauAccountDetail,
   CreditReport,
 } from "@bank/parsers";
-import type { Scorecard, Verdict } from "@bank/funding-rules";
+import type { Scorecard, Verdict, AccountAdvisorResult } from "@bank/funding-rules";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_PATH = resolve(__dirname, "template.hbs");
@@ -37,6 +37,7 @@ export interface ClientMeta {
 export interface RenderOptions {
   report: CreditReport;
   scorecard: Scorecard;
+  advisor?: AccountAdvisorResult;
   client: ClientMeta;
   outputPath: string;
   logoPath?: string;
@@ -61,6 +62,8 @@ function registerHelpersOnce() {
   Handlebars.registerHelper("hasItems", (arr: unknown) =>
     Array.isArray(arr) && arr.length > 0
   );
+  Handlebars.registerHelper("isP1", (p: number) => p === 1);
+  Handlebars.registerHelper("isP2", (p: number) => p === 2);
   helpersRegistered = true;
 }
 
@@ -130,9 +133,12 @@ function buildViewModel(opts: RenderOptions, logoPath: string) {
     : [];
 
   const positives = buildPositives(report);
+  const advisorView = opts.advisor ? buildAdvisorView(opts.advisor) : null;
+  const advisorPageCount = advisorView ? advisorView.pages.length : 0;
+
   const negPageCount = negativePages.length;
   const strengthsPages = positives.pages.length;
-  const pageTotal = 3 + negPageCount + strengthsPages;
+  const pageTotal = 3 + negPageCount + strengthsPages + advisorPageCount;
   const strengthsSectionNum = negPageCount > 0 ? "04" : "03";
   const strengthsStartPage = 3 + negPageCount + 1;
 
@@ -143,6 +149,16 @@ function buildViewModel(opts: RenderOptions, logoPath: string) {
   positives.pages.forEach((p, idx) => {
     (p as any).pageNum = strengthsStartPage + idx;
   });
+
+  const advisorSectionIdx = negPageCount > 0 ? 5 : (positives.pages.length > 0 ? 4 : 3);
+  const advisorSectionNum = String(advisorSectionIdx).padStart(2, "0");
+  const advisorStartPage = strengthsStartPage + strengthsPages;
+
+  if (advisorView) {
+    advisorView.pages.forEach((p, idx) => {
+      (p as any).pageNum = advisorStartPage + idx;
+    });
+  }
 
   const path = buildPath(scorecard);
 
@@ -170,6 +186,9 @@ function buildViewModel(opts: RenderOptions, logoPath: string) {
     strengthsSectionNum,
     pageTotal,
     path,
+    advisor: advisorView,
+    advisorSectionNum,
+    advisorData: advisorView ? advisorView.data : null,
   };
 }
 
@@ -640,6 +659,57 @@ function humanCategory(c: string): string {
     case "current": return "Current";
     default: return capitalize(c);
   }
+}
+
+const ADVISOR_RECS_FIRST_PAGE = 2;
+const ADVISOR_RECS_CONT_PAGE = 5;
+
+function buildAdvisorView(advisor: AccountAdvisorResult) {
+  const inv = advisor.inventory;
+  const openRev = inv.revolving.filter((a) => a.isOpen && !a.isNegative).length;
+  const openInst = [...inv.installment, ...inv.auto, ...inv.mortgage, ...inv.student]
+    .filter((a) => a.isOpen && !a.isNegative).length;
+  const aus = inv.authorizedUser.filter((a) => a.isOpen && !a.isNegative).length;
+  const avgAgeMonths = inv.averageAgeMonths;
+
+  const data = {
+    inventory: {
+      revolving: openRev,
+      installment: openInst,
+      au: aus,
+      avgAge: avgAgeMonths !== null ? formatMonths(avgAgeMonths) : "—",
+      avgAgeLow: avgAgeMonths !== null && avgAgeMonths < 36,
+      highestLimit: inv.highestSingleLimit !== null
+        ? "$" + inv.highestSingleLimit.toLocaleString("en-US")
+        : "—",
+    },
+    requirements: advisor.requirements,
+    metCount: advisor.metCount,
+    totalCount: advisor.totalCount,
+  };
+
+  const recs = advisor.recommendations;
+  const pages: Array<{
+    recommendations: typeof recs;
+    isFirst: boolean;
+    isLast: boolean;
+  }> = [];
+
+  if (recs.length === 0) {
+    pages.push({ recommendations: [], isFirst: true, isLast: true });
+  } else {
+    let i = 0;
+    let first = true;
+    while (i < recs.length) {
+      const limit = first ? ADVISOR_RECS_FIRST_PAGE : ADVISOR_RECS_CONT_PAGE;
+      const chunk = recs.slice(i, i + limit);
+      i += limit;
+      pages.push({ recommendations: chunk, isFirst: first, isLast: i >= recs.length });
+      first = false;
+    }
+  }
+
+  return { pages, data };
 }
 
 function formatToday(): string {

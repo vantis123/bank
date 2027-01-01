@@ -511,6 +511,121 @@
     color: #0284C7;
     line-height: 1.4;
   }
+
+  .advisor-inventory {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0.12in;
+    margin-bottom: 0.18in;
+  }
+  .inv-stat {
+    background: #fff;
+    border: 1px solid #d4cfc4;
+    padding: 0.12in 0.16in;
+    text-align: center;
+  }
+  .inv-stat-num {
+    font-family: Georgia, serif;
+    font-size: 20pt;
+    color: #0284C7;
+    line-height: 1;
+    margin-bottom: 0.04in;
+  }
+  .inv-stat-num.warn { color: #b8800a; }
+  .inv-stat-num.bad { color: #c94a4a; }
+  .inv-stat-label {
+    font-size: 8pt;
+    color: #6b6b6b;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .req-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid #d4cfc4;
+    font-size: 9pt;
+    margin-bottom: 0.18in;
+  }
+  .req-table thead th {
+    background: #0a1a2a;
+    color: #fafaf7;
+    text-align: left;
+    padding: 0.08in 0.12in;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-size: 8pt;
+    border-right: 1px solid #38BDF8;
+  }
+  .req-table thead th:last-child { border-right: none; }
+  .req-table tbody tr { border-bottom: 1px solid #f0e9d8; }
+  .req-table tbody tr:nth-child(even) { background: #faf7ec; }
+  .req-table td {
+    padding: 0.08in 0.12in;
+    border-right: 1px solid #f0e9d8;
+    vertical-align: middle;
+  }
+  .req-table td:last-child { border-right: none; }
+  .req-status { text-align: center; width: 0.7in; }
+  .req-pill {
+    display: inline-block;
+    padding: 0.03in 0.1in;
+    font-size: 7.5pt;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #fff;
+    border-radius: 999px;
+  }
+  .req-pill.met { background: #0EA5E9; }
+  .req-pill.not-met { background: #c94a4a; }
+  .req-pill.partial { background: #b8800a; }
+
+  .rec-card {
+    background: #fff;
+    border: 1px solid #d4cfc4;
+    padding: 0.14in 0.18in;
+    margin-bottom: 0.12in;
+    page-break-inside: avoid;
+    display: flex;
+    gap: 0.14in;
+    align-items: flex-start;
+  }
+  .rec-priority {
+    background: #0a1a2a;
+    color: #38BDF8;
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    padding: 0.04in 0.1in;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 0.02in;
+  }
+  .rec-priority.p1 { background: #c94a4a; color: #fff; }
+  .rec-priority.p2 { background: #b8800a; color: #fff; }
+  .rec-body { flex: 1; }
+  .rec-target {
+    font-family: Georgia, serif;
+    font-size: 11pt;
+    color: #1a1a1a;
+    margin-bottom: 0.03in;
+  }
+  .rec-reason {
+    font-size: 9pt;
+    color: #6b6b6b;
+    line-height: 1.45;
+  }
+  .rec-type {
+    font-size: 8pt;
+    color: #0284C7;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 0.03in;
+  }
 </style>
 </head>
 <body>
@@ -786,6 +901,80 @@
   </div>
 </div>
 {{/each}}
+
+{{#if advisor}}
+{{#each advisor.pages}}
+<div class="page interior">
+  <div class="header">
+    <div class="header-mark"><img src="{{../logoPath}}" class="header-logo-img" alt="Arvantis Tech" />Arvantis Tech · Bank</div>
+    <div class="header-context">{{../client.name}} · Account Building{{#unless isFirst}} (cont.){{/unless}}</div>
+  </div>
+
+  {{#if isFirst}}
+  <div class="section-label">Section {{../advisorSectionNum}}</div>
+  <div class="section-title">What to Open &amp; Fix</div>
+  <div class="section-rule"></div>
+
+  <div class="advisor-inventory">
+    <div class="inv-stat">
+      <div class="inv-stat-num">{{../advisorData.inventory.revolving}}</div>
+      <div class="inv-stat-label">Revolving Cards</div>
+    </div>
+    <div class="inv-stat">
+      <div class="inv-stat-num">{{../advisorData.inventory.installment}}</div>
+      <div class="inv-stat-label">Installment Loans</div>
+    </div>
+    <div class="inv-stat">
+      <div class="inv-stat-num">{{../advisorData.inventory.au}}</div>
+      <div class="inv-stat-label">Authorized User</div>
+    </div>
+    <div class="inv-stat">
+      <div class="inv-stat-num{{#if ../advisorData.inventory.avgAgeLow}} warn{{/if}}">{{../advisorData.inventory.avgAge}}</div>
+      <div class="inv-stat-label">Avg Account Age</div>
+    </div>
+    <div class="inv-stat">
+      <div class="inv-stat-num">{{../advisorData.inventory.highestLimit}}</div>
+      <div class="inv-stat-label">Highest Limit</div>
+    </div>
+    <div class="inv-stat">
+      <div class="inv-stat-num">{{../advisorData.metCount}}/{{../advisorData.totalCount}}</div>
+      <div class="inv-stat-label">Requirements Met</div>
+    </div>
+  </div>
+
+  <table class="req-table">
+    <thead><tr><th>Requirement</th><th>Current</th><th>Target</th><th class="req-status">Status</th></tr></thead>
+    <tbody>
+      {{#each ../advisorData.requirements}}
+      <tr>
+        <td><strong>{{label}}</strong></td>
+        <td>{{result.current}}</td>
+        <td>{{result.target}}</td>
+        <td class="req-status"><span class="req-pill {{result.status}}">{{result.status}}</span></td>
+      </tr>
+      {{/each}}
+    </tbody>
+  </table>
+  {{/if}}
+
+  {{#each recommendations}}
+  <div class="rec-card">
+    <div class="rec-priority{{#if (isP1 priority)}} p1{{else if (isP2 priority)}} p2{{/if}}">P{{priority}}</div>
+    <div class="rec-body">
+      <div class="rec-type">{{action}} · {{accountType}}</div>
+      <div class="rec-target">{{target}}</div>
+      <div class="rec-reason">{{reason}}</div>
+    </div>
+  </div>
+  {{/each}}
+
+  <div class="footer">
+    <div>Page {{pageNum}} of {{../pageTotal}} · Bank Intelligence Report</div>
+    <div class="footer-member">Prepared by {{../client.preparer}}{{#if ../client.phone}} · {{../client.phone}}{{/if}}{{#if ../client.email}} · {{../client.email}}{{/if}}</div>
+  </div>
+</div>
+{{/each}}
+{{/if}}
 
 </body>
 </html>

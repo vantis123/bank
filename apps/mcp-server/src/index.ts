@@ -32,7 +32,7 @@ import {
   type CreditReport,
   type PositionedItem,
 } from "@bank/parsers";
-import { computeScorecard, type Scorecard } from "@bank/funding-rules";
+import { computeScorecard, analyzeAccounts, type Scorecard } from "@bank/funding-rules";
 import { renderBankPdf } from "@bank/pdf-renderer";
 import { captureFSN, captureIIQ, captureSmartCredit, captureFreezeCard, freezeCardStatus } from "@bank/playwright-flows";
 
@@ -54,6 +54,11 @@ const server = new McpServer(
       "only when the user wants finer control — e.g., reviewing the parsed accounts before " +
       "scoring, scoring text the user pasted manually, or rendering a report from a " +
       "previously captured fixture.\n\n" +
+      "ACCOUNT ADVISOR: `bank_account_advisor` takes a parsed report and tells you exactly " +
+      "which accounts the client should open, add, or fix to meet funding requirements. " +
+      "It inventories their existing tradelines (revolving, installment, auto, mortgage, " +
+      "student, AU lines) with age/limits/utilization, checks 10 lender requirements, and " +
+      "generates prioritized recommendations. Use after bank_parse to give actionable next steps.\n\n" +
       "FREEZE STATUS: `bank_freeze_status` attempts to read freeze/lock state per bureau " +
       "from SmartCredit, but SmartCredit currently has NO freeze management page — it " +
       "will return ok:false. Direct clients to bureau websites for freeze management.\n\n" +
@@ -357,6 +362,7 @@ server.registerTool(
     }
 
     const scorecard = computeScorecard(report);
+    const advisor = analyzeAccounts(report);
     const outPath =
       args.outputPath ??
       resolve(DEFAULT_OUT, `${slug(args.clientName)}-bank-report.pdf`);
@@ -364,6 +370,7 @@ server.registerTool(
     await renderBankPdf({
       report,
       scorecard,
+      advisor,
       client: {
         name: args.clientName,
         preparer: args.preparer ?? process.env.BANK_PREPARER ?? "Your Name",
@@ -385,6 +392,12 @@ server.registerTool(
       accountsNegative: report.accounts.filter((a) => a.isNegative).length,
       captureSource: cap.source,
       captureWarnings: cap.warnings,
+      accountAdvisor: {
+        metCount: advisor.metCount,
+        totalCount: advisor.totalCount,
+        recommendations: advisor.recommendations,
+        summary: advisor.summary,
+      },
     });
   }
 );
@@ -420,6 +433,33 @@ server.registerTool(
       sandboxDir,
     });
 
+    return jsonResult(result);
+  }
+);
+
+// ───────────── bank_account_advisor ─────────────────────────────────
+
+server.registerTool(
+  "bank_account_advisor",
+  {
+    title: "Account building recommendations",
+    description:
+      "Takes a parsed CreditReport and analyzes the client's existing accounts " +
+      "against lender funding requirements. Returns an inventory of what they have " +
+      "(revolving cards, installment loans, auto, mortgage, student, AU lines — with " +
+      "age, limits, utilization, payment history), which requirements are met/not-met, " +
+      "and exactly which accounts to open, add, or fix (with type, target, and why). " +
+      "Use after bank_parse or bank_score to give the client a concrete action plan.",
+    inputSchema: {
+      report: z
+        .unknown()
+        .describe(
+          "CreditReport object (from bank_parse) — has accounts, scores, summary"
+        ),
+    },
+  },
+  async (args) => {
+    const result = analyzeAccounts(args.report as CreditReport);
     return jsonResult(result);
   }
 );

@@ -392,3 +392,15 @@ function formatMonths(m: number): string {
 function formatNumber(n: number): string {
   return n.toLocaleString("en-US");
 }
+
+export {
+  analyzeAccounts,
+  type AccountAdvisorResult,
+  type AccountInventory,
+  type ClassifiedAccount,
+  type TradelineType,
+  type Recommendation,
+  type ActionType,
+  type RequirementResult,
+  type RequirementStatus,
+} from "./account-advisor.js";
