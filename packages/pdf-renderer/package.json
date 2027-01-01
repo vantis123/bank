@@ -10,7 +10,7 @@
   },
   "scripts": {
     "test": "echo 'Phase 4 — tests not written yet'",
-    "e2e:adam": "tsx test/e2e-adam.ts"
+    "e2e:sample": "tsx test/e2e-sample.ts"
   },
   "dependencies": {
     "@bank/funding-rules": "*",

@@ -1,7 +1,7 @@
 /**
  * E2E pipeline test: capture text → parse → score → render PDF.
  *
- * Pulls Adam's captured FSN text fixture, runs it through the full pipeline,
+ * Pulls the sample FSN text fixture, runs it through the full pipeline,
  * and writes a PDF to dist/. Proves the renderer works dynamically for any
  * client, not just the hardcoded Mitchell sample.
  */
@@ -17,13 +17,13 @@ import { renderBankPdf } from "../src/index.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
-const FIXTURE = resolve(ROOT, "..", "parsers", "fixtures", "fsn-adam.txt");
+const FIXTURE = resolve(ROOT, "..", "parsers", "fixtures", "fsn-sample.txt");
 const OUT_DIR = resolve(ROOT, "dist");
-const OUT_PDF = resolve(OUT_DIR, "adam-bank-report.pdf");
+const OUT_PDF = resolve(OUT_DIR, "sample-bank-report.pdf");
 
 (async () => {
   console.log("─".repeat(70));
-  console.log("Bank E2E Pipeline Test — Adam");
+  console.log("Bank E2E Pipeline Test — Sample Client");
   console.log("─".repeat(70));
 
   await mkdir(OUT_DIR, { recursive: true });
@@ -69,7 +69,7 @@ const OUT_PDF = resolve(OUT_DIR, "adam-bank-report.pdf");
     report,
     scorecard,
     client: {
-      name: "Adam Vitek",
+      name: "Sample Client",
       reportDate: report.reportDate ?? "—",
       preparer: "Arvantis Tech",
       phone: "(555) 555-5555",
