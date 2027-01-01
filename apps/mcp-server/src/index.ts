@@ -54,11 +54,12 @@ const server = new McpServer(
       "only when the user wants finer control — e.g., reviewing the parsed accounts before " +
       "scoring, scoring text the user pasted manually, or rendering a report from a " +
       "previously captured fixture.\n\n" +
-      "ACCOUNT ADVISOR: `bank_account_advisor` takes a parsed report and tells you exactly " +
-      "which accounts the client should open, add, or fix to meet funding requirements. " +
-      "It inventories their existing tradelines (revolving, installment, auto, mortgage, " +
-      "student, AU lines) with age/limits/utilization, checks 10 lender requirements, and " +
-      "generates prioritized recommendations. Use after bank_parse to give actionable next steps.\n\n" +
+      "CREDIT BUILDER ADVISOR: `bank_account_advisor` takes a parsed report and shows " +
+      "which credit-builder account types are present or missing (secured card, " +
+      "credit-builder loan, rent/utility reporting, authorized-user tradeline, " +
+      "installment builder). It inventories existing tradelines with age/limits/utilization " +
+      "and generates prioritized recommendations for what to add next. Use after bank_parse " +
+      "to give actionable next steps.\n\n" +
       "FREEZE STATUS: `bank_freeze_status` attempts to read freeze/lock state per bureau " +
       "from SmartCredit, but SmartCredit currently has NO freeze management page — it " +
       "will return ok:false. Direct clients to bureau websites for freeze management.\n\n" +
@@ -442,13 +443,14 @@ server.registerTool(
 server.registerTool(
   "bank_account_advisor",
   {
-    title: "Account building recommendations",
+    title: "Credit-builder analysis",
     description:
-      "Takes a parsed CreditReport and analyzes the client's existing accounts " +
-      "against lender funding requirements. Returns an inventory of what they have " +
-      "(revolving cards, installment loans, auto, mortgage, student, AU lines — with " +
-      "age, limits, utilization, payment history), which requirements are met/not-met, " +
-      "and exactly which accounts to open, add, or fix (with type, target, and why). " +
+      "Takes a parsed CreditReport and identifies which credit-builder account types " +
+      "are present or missing (secured card, credit-builder loan, rent/utility reporting, " +
+      "authorized-user tradeline, installment builder). Returns an inventory of what " +
+      "they have (revolving cards, installment loans, auto, mortgage, student, AU lines — " +
+      "with age, limits, utilization, payment history), which builder types are detected, " +
+      "and what to add next with prioritized recommendations. " +
       "Use after bank_parse or bank_score to give the client a concrete action plan.",
     inputSchema: {
       report: z

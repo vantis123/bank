@@ -1,12 +1,17 @@
 /**
- * Account Advisor — analyzes a parsed credit report and recommends
- * which accounts to open, add, or fix to meet funding requirements.
+ * Credit Builder Advisor — analyzes a parsed credit report and identifies
+ * which credit-builder account types are present or missing, then suggests
+ * what to add next in a recommended order.
+ *
+ * Categories: secured card, credit-builder loan (installment), rent/utility
+ * reporting, authorized-user tradeline, installment builder.
+ *
+ * No lender names, no funding thresholds, no brand recommendations.
  */
 
 import type {
   Account,
   Bureau,
-  BureauAccountDetail,
   CreditReport,
 } from "@bank/parsers";
 
@@ -52,22 +57,22 @@ export interface AccountInventory {
   highestSingleLimit: number | null;
 }
 
-// ── Funding requirements (lender underwriting thresholds) ─────────
+// ── Credit builder types ─────────────────────────────────────────
 
-interface LenderRequirement {
-  id: string;
+export type BuilderType =
+  | "secured-card"
+  | "credit-builder-loan"
+  | "rent-utility-reporting"
+  | "authorized-user"
+  | "installment-builder";
+
+export type BuilderStatus = "present" | "missing";
+
+export interface BuilderCheck {
+  type: BuilderType;
   label: string;
-  description: string;
-  check: (inv: AccountInventory, report: CreditReport) => RequirementResult;
-}
-
-export type RequirementStatus = "met" | "not-met" | "partial";
-
-export interface RequirementResult {
-  status: RequirementStatus;
-  current: string;
-  target: string;
-  gap?: string;
+  status: BuilderStatus;
+  detail: string;
 }
 
 // ── Recommendation types ──────────────────────────────────────────
@@ -85,15 +90,10 @@ export interface Recommendation {
 
 export interface AccountAdvisorResult {
   inventory: AccountInventory;
-  requirements: Array<{
-    id: string;
-    label: string;
-    description: string;
-    result: RequirementResult;
-  }>;
+  builders: BuilderCheck[];
   recommendations: Recommendation[];
   summary: string;
-  metCount: number;
+  presentCount: number;
   totalCount: number;
 }
 
@@ -101,25 +101,19 @@ export interface AccountAdvisorResult {
 
 export function analyzeAccounts(report: CreditReport): AccountAdvisorResult {
   const inventory = buildInventory(report);
-  const reqResults = REQUIREMENTS.map((r) => ({
-    id: r.id,
-    label: r.label,
-    description: r.description,
-    result: r.check(inventory, report),
-  }));
+  const builders = detectBuilders(inventory);
+  const recommendations = generateRecommendations(inventory, builders);
+  const presentCount = builders.filter((b) => b.status === "present").length;
 
-  const recommendations = generateRecommendations(inventory, reqResults, report);
-  const metCount = reqResults.filter((r) => r.result.status === "met").length;
-
-  const summary = buildSummary(inventory, metCount, reqResults.length, recommendations);
+  const summary = buildSummary(inventory, presentCount, builders.length, recommendations);
 
   return {
     inventory,
-    requirements: reqResults,
+    builders,
     recommendations,
     summary,
-    metCount,
-    totalCount: reqResults.length,
+    presentCount,
+    totalCount: builders.length,
   };
 }
 
@@ -240,294 +234,194 @@ function buildInventory(report: CreditReport): AccountInventory {
   };
 }
 
-// ── Requirements ──────────────────────────────────────────────────
+// ── Credit builder detection ─────────────────────────────────────
 
-const REQUIREMENTS: LenderRequirement[] = [
-  {
-    id: "min-revolving-3",
-    label: "3+ open revolving accounts",
-    description: "Lenders want to see at least 3 open credit cards or revolving lines in good standing",
-    check: (inv) => {
-      const open = inv.revolving.filter((a) => a.isOpen && !a.isNegative);
-      return {
-        status: open.length >= 3 ? "met" : open.length >= 1 ? "partial" : "not-met",
-        current: `${open.length} open revolving`,
-        target: "3+",
-        gap: open.length < 3 ? `Need ${3 - open.length} more` : undefined,
-      };
+function detectBuilders(inv: AccountInventory): BuilderCheck[] {
+  const openRevolving = inv.revolving.filter((a) => a.isOpen && !a.isNegative);
+  const hasSecuredCard = openRevolving.some(
+    (a) => a.highestLimit !== null && a.highestLimit > 0 && a.highestLimit <= 3000,
+  );
+  const hasAnyRevolving = openRevolving.length > 0;
+
+  const openInstallment = [...inv.installment, ...inv.auto, ...inv.student].filter(
+    (a) => a.isOpen && !a.isNegative,
+  );
+  const hasCreditBuilderLoan = openInstallment.some(
+    (a) => a.highestLimit !== null && a.highestLimit <= 5000,
+  );
+  const hasAnyInstallment = openInstallment.length > 0;
+
+  const allOpen = [
+    ...inv.revolving, ...inv.installment, ...inv.auto,
+    ...inv.mortgage, ...inv.student, ...inv.authorizedUser, ...inv.other,
+  ].filter((a) => a.isOpen && !a.isNegative);
+  const hasRentUtility = allOpen.some((a) => {
+    const name = a.creditor.toUpperCase();
+    return (
+      name.includes("RENT") ||
+      name.includes("UTILITY") ||
+      name.includes("ELECTRIC") ||
+      name.includes("GAS") ||
+      name.includes("WATER") ||
+      name.includes("TELECOM") ||
+      name.includes("PHONE")
+    );
+  });
+
+  const openAUs = inv.authorizedUser.filter((a) => a.isOpen && !a.isNegative);
+  const hasAU = openAUs.length > 0;
+  const hasAgedAU = openAUs.some((a) => a.ageMonths !== null && a.ageMonths >= 60);
+
+  const hasInstallmentBuilder = openInstallment.length > 0;
+
+  return [
+    {
+      type: "secured-card",
+      label: "Secured credit card",
+      status: hasAnyRevolving ? "present" : "missing",
+      detail: hasAnyRevolving
+        ? `${openRevolving.length} open revolving account${openRevolving.length > 1 ? "s" : ""}`
+        : "No open revolving accounts found",
     },
-  },
-  {
-    id: "highest-limit-5k",
-    label: "At least one card with $5K+ limit",
-    description: "Shows lenders you can handle meaningful credit lines",
-    check: (inv) => {
-      const cards = inv.revolving.filter((a) => a.isOpen && !a.isNegative);
-      const max = Math.max(0, ...cards.map((c) => c.highestLimit ?? 0));
-      return {
-        status: max >= 5000 ? "met" : max >= 2500 ? "partial" : "not-met",
-        current: max > 0 ? `$${max.toLocaleString("en-US")}` : "No cards",
-        target: "$5,000+",
-        gap: max < 5000 ? `Need $${(5000 - max).toLocaleString("en-US")} more limit` : undefined,
-      };
+    {
+      type: "credit-builder-loan",
+      label: "Credit-builder loan",
+      status: hasCreditBuilderLoan || hasAnyInstallment ? "present" : "missing",
+      detail: hasAnyInstallment
+        ? `${openInstallment.length} open installment account${openInstallment.length > 1 ? "s" : ""}`
+        : "No installment accounts found",
     },
-  },
-  {
-    id: "highest-limit-10k",
-    label: "At least one card with $10K+ limit",
-    description: "Drives better funding offers and shows strong credit capacity",
-    check: (inv) => {
-      const cards = [...inv.revolving, ...inv.authorizedUser].filter((a) => a.isOpen && !a.isNegative);
-      const max = Math.max(0, ...cards.map((c) => c.highestLimit ?? 0));
-      return {
-        status: max >= 10000 ? "met" : max >= 5000 ? "partial" : "not-met",
-        current: max > 0 ? `$${max.toLocaleString("en-US")}` : "No qualifying cards",
-        target: "$10,000+",
-        gap: max < 10000 ? `Need $${(10000 - max).toLocaleString("en-US")} more limit` : undefined,
-      };
+    {
+      type: "rent-utility-reporting",
+      label: "Rent or utility reporting",
+      status: hasRentUtility ? "present" : "missing",
+      detail: hasRentUtility
+        ? "Rent or utility tradeline detected"
+        : "No rent or utility reporting found — adding one can boost account count and age",
     },
-  },
-  {
-    id: "avg-age-36mo",
-    label: "Average account age 3+ years",
-    description: "Seasoned accounts signal stability to lenders",
-    check: (inv) => {
-      if (inv.averageAgeMonths === null)
-        return { status: "not-met", current: "No data", target: "36+ months" };
-      return {
-        status: inv.averageAgeMonths >= 36 ? "met" : inv.averageAgeMonths >= 24 ? "partial" : "not-met",
-        current: formatMonths(inv.averageAgeMonths),
-        target: "36+ months",
-        gap: inv.averageAgeMonths < 36 ? `${36 - inv.averageAgeMonths} months short` : undefined,
-      };
+    {
+      type: "authorized-user",
+      label: "Authorized-user tradeline",
+      status: hasAU ? "present" : "missing",
+      detail: hasAU
+        ? hasAgedAU
+          ? `${openAUs.length} AU line${openAUs.length > 1 ? "s" : ""} (includes aged account 5+ years)`
+          : `${openAUs.length} AU line${openAUs.length > 1 ? "s" : ""} (under 5 years — an older AU would help average age)`
+        : "No authorized-user tradelines — being added to a family member's aged card boosts average account age",
     },
-  },
-  {
-    id: "oldest-account-5yr",
-    label: "Oldest account 5+ years",
-    description: "A long credit history anchor helps average age and shows lenders track record",
-    check: (inv) => {
-      if (inv.oldestAccountMonths === null)
-        return { status: "not-met", current: "No data", target: "60+ months" };
-      return {
-        status: inv.oldestAccountMonths >= 60 ? "met" : inv.oldestAccountMonths >= 36 ? "partial" : "not-met",
-        current: formatMonths(inv.oldestAccountMonths),
-        target: "60+ months",
-        gap: inv.oldestAccountMonths < 60 ? `${60 - inv.oldestAccountMonths} months short` : undefined,
-      };
+    {
+      type: "installment-builder",
+      label: "Installment builder account",
+      status: hasInstallmentBuilder ? "present" : "missing",
+      detail: hasInstallmentBuilder
+        ? `${openInstallment.length} installment-type account${openInstallment.length > 1 ? "s" : ""} contributing to credit mix`
+        : "No installment accounts — adding one improves credit mix, which factors into scoring",
     },
-  },
-  {
-    id: "utilization-under-30",
-    label: "All cards under 30% utilization",
-    description: "Per-card utilization over 30% hurts scores and signals risk to lenders",
-    check: (inv) => {
-      const cards = inv.revolving.filter((a) => a.isOpen && !a.isNegative && a.utilization !== null);
-      if (cards.length === 0)
-        return { status: "not-met", current: "No revolving cards", target: "All under 30%" };
-      const over = cards.filter((c) => c.utilization! > 30);
-      return {
-        status: over.length === 0 ? "met" : "not-met",
-        current: over.length === 0 ? "All under 30%" : `${over.length} card${over.length > 1 ? "s" : ""} over 30%`,
-        target: "All under 30%",
-        gap: over.length > 0
-          ? over.map((c) => `${c.creditor}: ${c.utilization}%`).join(", ")
-          : undefined,
-      };
-    },
-  },
-  {
-    id: "no-lates-24mo",
-    label: "No late payments in 24 months",
-    description: "Even one late payment in the last 2 years is a red flag for lenders",
-    check: (inv) => {
-      const withLates = [...inv.revolving, ...inv.installment, ...inv.auto, ...inv.mortgage, ...inv.student, ...inv.other]
-        .filter((a) => a.isOpen && a.hasLatePayments);
-      return {
-        status: withLates.length === 0 ? "met" : "not-met",
-        current: withLates.length === 0 ? "Clean history" : `${withLates.length} account${withLates.length > 1 ? "s" : ""} with lates`,
-        target: "No late payments",
-        gap: withLates.length > 0
-          ? withLates.map((a) => a.creditor).join(", ")
-          : undefined,
-      };
-    },
-  },
-  {
-    id: "au-tradeline",
-    label: "Authorized user on aged account (optional boost)",
-    description: "Being added as an AU on a 5+ year account lifts average age instantly",
-    check: (inv) => {
-      const aus = inv.authorizedUser.filter((a) => a.isOpen && !a.isNegative);
-      const aged = aus.filter((a) => a.ageMonths !== null && a.ageMonths >= 60);
-      if (aged.length > 0)
-        return { status: "met", current: `${aged.length} aged AU${aged.length > 1 ? "s" : ""}`, target: "1+ AU on 5yr+ account" };
-      if (aus.length > 0)
-        return { status: "partial", current: `${aus.length} AU${aus.length > 1 ? "s" : ""} (under 5yr)`, target: "1+ AU on 5yr+ account" };
-      return { status: "not-met", current: "No AU lines", target: "1+ AU on 5yr+ account" };
-    },
-  },
-  {
-    id: "installment-mix",
-    label: "At least one installment account",
-    description: "Credit mix matters — lenders want to see you can handle different account types",
-    check: (inv) => {
-      const open = [...inv.installment, ...inv.auto, ...inv.mortgage, ...inv.student].filter((a) => a.isOpen && !a.isNegative);
-      return {
-        status: open.length >= 1 ? "met" : "not-met",
-        current: open.length > 0 ? `${open.length} installment-type account${open.length > 1 ? "s" : ""}` : "None",
-        target: "1+",
-        gap: open.length === 0 ? "No installment-type accounts on file" : undefined,
-      };
-    },
-  },
-  {
-    id: "all-3-bureaus",
-    label: "Accounts reporting to all 3 bureaus",
-    description: "Gaps in bureau reporting mean some lenders won't see your full file",
-    check: (inv) => {
-      const allOpen = [
-        ...inv.revolving, ...inv.installment, ...inv.auto,
-        ...inv.mortgage, ...inv.student, ...inv.authorizedUser, ...inv.other,
-      ].filter((a) => a.isOpen && !a.isNegative);
-      const bureauHits = new Set<Bureau>();
-      for (const a of allOpen) {
-        for (const b of a.bureausReporting) bureauHits.add(b);
-      }
-      return {
-        status: bureauHits.size >= 3 ? "met" : bureauHits.size >= 2 ? "partial" : "not-met",
-        current: `Reporting to ${bureauHits.size}/3 bureaus`,
-        target: "All 3 bureaus",
-        gap: bureauHits.size < 3
-          ? `Missing: ${BUREAUS.filter((b) => !bureauHits.has(b)).join(", ")}`
-          : undefined,
-      };
-    },
-  },
-];
+  ];
+}
 
 // ── Recommendation generator ─────────────────────────────────────
 
 function generateRecommendations(
   inv: AccountInventory,
-  reqs: AccountAdvisorResult["requirements"],
-  report: CreditReport,
+  builders: BuilderCheck[],
 ): Recommendation[] {
   const recs: Recommendation[] = [];
-  const reqMap = new Map(reqs.map((r) => [r.id, r.result]));
+  const missing = new Set(builders.filter((b) => b.status === "missing").map((b) => b.type));
 
-  const revolving3 = reqMap.get("min-revolving-3")!;
-  if (revolving3.status !== "met") {
-    const openCount = inv.revolving.filter((a) => a.isOpen && !a.isNegative).length;
-    const need = 3 - openCount;
-    if (need > 0) {
-      recs.push({
-        action: "open",
-        priority: 1,
-        accountType: "Credit card (revolving)",
-        target: `Open ${need} more revolving card${need > 1 ? "s" : ""}`,
-        reason: "Lenders require at least 3 open revolving accounts. Cards like Discover It, Capital One Quicksilver, or a credit union card are good starting points.",
-      });
-    }
-  }
-
-  const limit5k = reqMap.get("highest-limit-5k")!;
-  if (limit5k.status !== "met") {
-    const cards = inv.revolving.filter((a) => a.isOpen && !a.isNegative);
-    if (cards.length > 0) {
-      const best = cards.reduce((a, b) => ((a.highestLimit ?? 0) > (b.highestLimit ?? 0) ? a : b));
-      recs.push({
-        action: "request-cli",
-        priority: 2,
-        accountType: "Credit limit increase",
-        target: "Get at least one card to $5,000+ limit",
-        reason: `Your highest card (${best.creditor}) is at $${(best.highestLimit ?? 0).toLocaleString("en-US")}. Request a credit limit increase, or open a card known for higher starting limits.`,
-        existingAccount: best.creditor,
-      });
-    } else {
-      recs.push({
-        action: "open",
-        priority: 2,
-        accountType: "Credit card with high starting limit",
-        target: "$5,000+ starting limit",
-        reason: "No revolving cards on file. Open a card known for higher starting limits (Discover It, Apple Card, or credit union).",
-      });
-    }
-  }
-
-  const limit10k = reqMap.get("highest-limit-10k")!;
-  if (limit10k.status !== "met" && limit5k.status === "met") {
+  if (missing.has("secured-card")) {
     recs.push({
-      action: "request-cli",
-      priority: 3,
-      accountType: "Credit limit increase or new premium card",
-      target: "Get at least one card to $10,000+ limit",
-      reason: "A $10K+ limit signals strong credit capacity. Request CLIs on existing cards, or apply for a premium card (Chase Freedom Unlimited, Citi Double Cash).",
+      action: "open",
+      priority: 1,
+      accountType: "Secured credit card",
+      target: "Open a secured credit card to start building revolving credit history",
+      reason: "A secured card is the most accessible way to establish or rebuild revolving credit. Look for one that reports to all three bureaus.",
     });
   }
 
-  const util = reqMap.get("utilization-under-30")!;
-  if (util.status !== "met") {
-    const overCards = inv.revolving.filter((a) => a.isOpen && !a.isNegative && a.utilization !== null && a.utilization > 30);
-    for (const card of overCards) {
-      recs.push({
-        action: "pay-down",
-        priority: 1,
-        accountType: "Pay down balance",
-        target: `Reduce ${card.creditor} to under 30% utilization`,
-        reason: `Currently at ${card.utilization}% ($${(card.highestBalance ?? 0).toLocaleString("en-US")} / $${(card.highestLimit ?? 0).toLocaleString("en-US")}). Pay down to $${Math.floor((card.highestLimit ?? 0) * 0.29).toLocaleString("en-US")} or less.`,
-        existingAccount: card.creditor,
-      });
-    }
+  const openRevolving = inv.revolving.filter((a) => a.isOpen && !a.isNegative);
+  if (openRevolving.length > 0 && openRevolving.length < 3) {
+    recs.push({
+      action: "open",
+      priority: 2,
+      accountType: "Additional revolving account",
+      target: `Open ${3 - openRevolving.length} more revolving account${3 - openRevolving.length > 1 ? "s" : ""}`,
+      reason: "Having at least 3 open revolving accounts strengthens your credit profile and demonstrates responsible credit management.",
+    });
   }
 
-  const avgAge = reqMap.get("avg-age-36mo")!;
-  const auReq = reqMap.get("au-tradeline")!;
-  if (avgAge.status !== "met" && auReq.status !== "met") {
+  if (missing.has("credit-builder-loan")) {
+    recs.push({
+      action: "open",
+      priority: 2,
+      accountType: "Credit-builder loan",
+      target: "Open a credit-builder loan to add installment credit to your profile",
+      reason: "A credit-builder loan adds the installment account type to your credit mix, which scoring models factor into your score.",
+    });
+  }
+
+  const overUtilCards = inv.revolving.filter(
+    (a) => a.isOpen && !a.isNegative && a.utilization !== null && a.utilization > 30,
+  );
+  for (const card of overUtilCards) {
+    recs.push({
+      action: "pay-down",
+      priority: 1,
+      accountType: "Pay down balance",
+      target: `Reduce ${card.creditor} to under 30% utilization`,
+      reason: `Currently at ${card.utilization}% ($${(card.highestBalance ?? 0).toLocaleString("en-US")} / $${(card.highestLimit ?? 0).toLocaleString("en-US")}). Keeping each card under 30% helps your score.`,
+      existingAccount: card.creditor,
+    });
+  }
+
+  if (missing.has("authorized-user")) {
     recs.push({
       action: "add-au",
-      priority: 2,
-      accountType: "Authorized user tradeline",
-      target: "Get added as AU on a family member's 5+ year old card",
-      reason: "An aged AU line instantly boosts your average account age. The card should have perfect payment history, low utilization, and be at least 5 years old.",
+      priority: 3,
+      accountType: "Authorized-user tradeline",
+      target: "Get added as an authorized user on an aged account",
+      reason: "Being added to a family member's card that is 5+ years old with perfect payment history instantly boosts your average account age.",
     });
   }
 
-  const installment = reqMap.get("installment-mix")!;
-  if (installment.status !== "met") {
+  if (missing.has("rent-utility-reporting")) {
     recs.push({
       action: "open",
-      priority: 3,
-      accountType: "Installment loan (credit builder)",
-      target: "Add one installment account for credit mix",
-      reason: "A credit-builder loan or small personal loan adds the installment type lenders want to see. Self, MoneyLion, or a credit union personal loan are low-barrier options.",
+      priority: 4,
+      accountType: "Rent or utility reporting",
+      target: "Add rent or utility payments to your credit file",
+      reason: "Services exist that report your existing rent or utility payments to the bureaus, adding another positive tradeline without opening new credit.",
     });
   }
 
-  const lates = reqMap.get("no-lates-24mo")!;
-  if (lates.status !== "met") {
-    const withLates = [...inv.revolving, ...inv.installment, ...inv.auto, ...inv.mortgage, ...inv.student, ...inv.other]
-      .filter((a) => a.isOpen && a.hasLatePayments);
-    for (const a of withLates) {
-      recs.push({
-        action: "fix",
-        priority: 1,
-        accountType: "Goodwill removal request",
-        target: `Request late-payment removal on ${a.creditor}`,
-        reason: "Call the creditor and ask for a goodwill late-payment removal. Explain the circumstances and your otherwise strong history. Many creditors will remove a single late for long-standing customers.",
-        existingAccount: a.creditor,
-      });
-    }
+  const allOpen = [
+    ...inv.revolving, ...inv.installment, ...inv.auto,
+    ...inv.mortgage, ...inv.student, ...inv.authorizedUser, ...inv.other,
+  ].filter((a) => a.isOpen && !a.isNegative);
+  const bureauHits = new Set<Bureau>();
+  for (const a of allOpen) {
+    for (const b of a.bureausReporting) bureauHits.add(b);
   }
-
-  const bureaus = reqMap.get("all-3-bureaus")!;
-  if (bureaus.status !== "met") {
+  if (bureauHits.size < 3) {
     recs.push({
       action: "open",
       priority: 3,
-      accountType: "Card that reports to all 3 bureaus",
+      accountType: "Account reporting to all 3 bureaus",
       target: "Fill bureau reporting gaps",
-      reason: "Some of your accounts don't report to all 3 bureaus. Open a card (Discover, Capital One) that reports to all three, or contact existing creditors to request reporting to missing bureaus.",
+      reason: `Your accounts are only reporting to ${bureauHits.size} of 3 bureaus. Open an account that reports to all three, or contact existing creditors to request broader reporting.`,
+    });
+  }
+
+  const withLates = [...inv.revolving, ...inv.installment, ...inv.auto, ...inv.mortgage, ...inv.student, ...inv.other]
+    .filter((a) => a.isOpen && a.hasLatePayments);
+  for (const a of withLates) {
+    recs.push({
+      action: "fix",
+      priority: 1,
+      accountType: "Late-payment resolution",
+      target: `Address late payment on ${a.creditor}`,
+      reason: "Contact the creditor and request a goodwill removal of the late payment mark. Explain the circumstances and your otherwise strong payment history.",
+      existingAccount: a.creditor,
     });
   }
 
@@ -539,12 +433,12 @@ function generateRecommendations(
 
 function buildSummary(
   inv: AccountInventory,
-  metCount: number,
+  presentCount: number,
   totalCount: number,
   recs: Recommendation[],
 ): string {
   const parts: string[] = [];
-  parts.push(`${metCount} of ${totalCount} funding requirements met.`);
+  parts.push(`${presentCount} of ${totalCount} credit-builder types detected in your report.`);
 
   const openRev = inv.revolving.filter((a) => a.isOpen && !a.isNegative).length;
   const openInst = [...inv.installment, ...inv.auto, ...inv.mortgage, ...inv.student].filter((a) => a.isOpen && !a.isNegative).length;
@@ -564,7 +458,7 @@ function buildSummary(
       parts.push(`Top priority: ${p1.map((r) => r.target).join("; ")}.`);
     }
   } else {
-    parts.push("All requirements met. Profile is funding-ready.");
+    parts.push("All credit-builder types are present. Profile is well-diversified.");
   }
 
   return parts.join(" ");

@@ -1,5 +1,5 @@
 /**
- * Tests for the account advisor — synthetic data only.
+ * Tests for the credit-builder advisor — synthetic data only.
  */
 
 import { strict as assert } from "node:assert";
@@ -16,7 +16,6 @@ function makeAccount(overrides: Partial<Account> & { creditor: string }): Accoun
 }
 
 function syntheticReport(): CreditReport {
-  const bureaus: Bureau[] = ["equifax", "experian", "transunion"];
   return {
     platform: "fsn",
     reportDate: "2027-01-01",
@@ -28,7 +27,7 @@ function syntheticReport(): CreditReport {
     },
     accounts: [
       makeAccount({
-        creditor: "DISCOVER BANK",
+        creditor: "BANK A",
         bureaus: {
           equifax: { accountType: "Revolving", accountCondition: "OPEN", creditLimit: 8000, balance: 1200, dateOpened: "2021-03-15", ownership: "Individual", paymentHistory: [{ month: "2026-12", code: "OK" }] },
           experian: { accountType: "Revolving", accountCondition: "OPEN", creditLimit: 8000, balance: 1200, dateOpened: "2021-03-15", ownership: "Individual" },
@@ -36,7 +35,7 @@ function syntheticReport(): CreditReport {
         },
       }),
       makeAccount({
-        creditor: "CAPITAL ONE",
+        creditor: "BANK B",
         bureaus: {
           equifax: { accountType: "Revolving", accountCondition: "OPEN", creditLimit: 3000, balance: 400, dateOpened: "2023-06-01", ownership: "Individual" },
           experian: { accountType: "Revolving", accountCondition: "OPEN", creditLimit: 3000, balance: 400, dateOpened: "2023-06-01", ownership: "Individual" },
@@ -44,21 +43,21 @@ function syntheticReport(): CreditReport {
         },
       }),
       makeAccount({
-        creditor: "CHASE BANK",
+        creditor: "BANK C",
         bureaus: {
           equifax: { accountType: "Revolving", accountCondition: "OPEN", creditLimit: 12000, balance: 2000, dateOpened: "2019-01-10", ownership: "Individual" },
           experian: { accountType: "Revolving", accountCondition: "OPEN", creditLimit: 12000, balance: 2000, dateOpened: "2019-01-10", ownership: "Individual" },
         },
       }),
       makeAccount({
-        creditor: "TOYOTA FINANCIAL",
+        creditor: "AUTO LENDER",
         bureaus: {
           equifax: { accountType: "Installment", accountCondition: "OPEN", creditLimit: 25000, balance: 18000, dateOpened: "2022-09-01", ownership: "Individual" },
           transunion: { accountType: "Installment", accountCondition: "OPEN", creditLimit: 25000, balance: 18000, dateOpened: "2022-09-01", ownership: "Individual" },
         },
       }),
       makeAccount({
-        creditor: "AMEX",
+        creditor: "CARD ISSUER D",
         bureaus: {
           equifax: { accountType: "Revolving", accountCondition: "OPEN", creditLimit: 6000, balance: 0, dateOpened: "2018-05-20", ownership: "AUTHORIZED USER" },
           experian: { accountType: "Revolving", accountCondition: "OPEN", creditLimit: 6000, balance: 0, dateOpened: "2018-05-20", ownership: "AUTHORIZED USER" },
@@ -83,9 +82,19 @@ function syntheticReport(): CreditReport {
   assert(result.inventory.revolving.length >= 3, "Should detect 3+ revolving accounts");
   assert(result.inventory.authorizedUser.length >= 1, "Should detect AU line");
   assert(result.inventory.totalOpen >= 4, "Should have 4+ open accounts");
-  assert(result.metCount >= 7, `Expected 7+ requirements met, got ${result.metCount}`);
+  assert(result.presentCount >= 3, `Expected 3+ builder types present, got ${result.presentCount}`);
   assert(result.summary.length > 0, "Summary should be non-empty");
-  console.log("✓ Strong profile: detected accounts and requirements correctly");
+
+  const securedCard = result.builders.find((b) => b.type === "secured-card");
+  assert(securedCard?.status === "present", "Secured card / revolving should be present");
+
+  const auCheck = result.builders.find((b) => b.type === "authorized-user");
+  assert(auCheck?.status === "present", "AU should be present");
+
+  const installment = result.builders.find((b) => b.type === "installment-builder");
+  assert(installment?.status === "present", "Installment builder should be present");
+
+  console.log("✓ Strong profile: detected builder types correctly");
 }
 
 // ── Test: weak profile ────────────────────────────────────────────
@@ -102,7 +111,7 @@ function syntheticReport(): CreditReport {
     },
     accounts: [
       makeAccount({
-        creditor: "CREDIT ONE BANK",
+        creditor: "STARTER BANK",
         bureaus: {
           equifax: { accountType: "Revolving", accountCondition: "OPEN", creditLimit: 500, balance: 400, dateOpened: "2026-05-01", ownership: "Individual" },
         },
@@ -121,8 +130,8 @@ function syntheticReport(): CreditReport {
   assert(result.inventory.totalOpen === 1, "Only 1 open account");
   assert(result.recommendations.length >= 3, `Expected 3+ recs, got ${result.recommendations.length}`);
 
-  const hasOpenCard = result.recommendations.some((r) => r.action === "open" && r.accountType.includes("Credit card"));
-  assert(hasOpenCard, "Should recommend opening more cards");
+  const missingBuilders = result.builders.filter((b) => b.status === "missing");
+  assert(missingBuilders.length >= 3, "Should be missing multiple builder types");
 
   const hasPaydown = result.recommendations.some((r) => r.action === "pay-down");
   assert(hasPaydown, "Should recommend paying down the over-utilized card");
@@ -153,9 +162,9 @@ function syntheticReport(): CreditReport {
   const result = analyzeAccounts(report);
 
   assert(result.inventory.totalOpen === 0, "No open accounts");
-  assert(result.metCount <= 1, `Expected at most 1 requirement met on empty profile, got ${result.metCount}`);
+  assert(result.presentCount === 0, `Expected 0 builder types present on empty profile, got ${result.presentCount}`);
   assert(result.recommendations.length >= 2, "Should still recommend opening accounts");
   console.log("✓ Empty profile: handles gracefully");
 }
 
-console.log("\nAll account-advisor tests passed.");
+console.log("\nAll credit-builder advisor tests passed.");

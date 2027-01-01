@@ -53,7 +53,7 @@ const report: CreditReport = {
       },
     }),
     makeAccount({
-      creditor: "SELF LENDER",
+      creditor: "BUILDER BANK",
       bureaus: {
         equifax: { accountType: "Installment", accountCondition: "OPEN", creditLimit: 1100, balance: 600, dateOpened: "2025-06-01", ownership: "Individual" },
         experian: { accountType: "Installment", accountCondition: "OPEN", creditLimit: 1100, balance: 600, dateOpened: "2025-06-01", ownership: "Individual" },
@@ -105,7 +105,7 @@ async function main() {
 
   console.log(`Sample PDF rendered: ${outPath}`);
   console.log(`Verdict: ${scorecard.verdict} (${scorecard.fundingRange})`);
-  console.log(`Account Advisor: ${advisor.metCount}/${advisor.totalCount} requirements met`);
+  console.log(`Credit Builder Advisor: ${advisor.presentCount}/${advisor.totalCount} builder types detected`);
   console.log(`Recommendations: ${advisor.recommendations.length}`);
   for (const rec of advisor.recommendations) {
     console.log(`  [P${rec.priority}] ${rec.action}: ${rec.target}`);

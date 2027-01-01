@@ -1,21 +1,10 @@
 /**
- * @bank/funding-rules — Funding qualification rules.
+ * @bank/funding-rules — Credit profile analysis.
  *
- * Takes a parsed CreditReport, computes a Scorecard with 8 criteria
- * graded per bureau, and a top-level verdict.
- *
- *   QUALIFIED minimum (any FAIL → refer to credit repair):
- *     - Credit score 680+ (lowest of 3 bureaus)
- *     - No negative items (collections, charge-offs, bankruptcies)
- *     - No late payments in last 24 months
- *     - 3+ open personal accounts
- *     - Average account age 3+ years
- *     - Per-card utilization under 30%
- *     - At least one credit card with $5K+ limit
- *     - At least one credit card with $10K+ limit (AU acceptable)
- *
- *   QUALIFIED → $30K-$75K range
- *   IDEAL (all PASS, plus stricter thresholds) → $75K+
+ * Takes a parsed CreditReport, computes a Scorecard with criteria
+ * graded per bureau (score, negatives, lates, inquiries, utilization,
+ * account count, age, credit mix), and a credit-builder analysis that
+ * identifies which builder types are present or missing.
  */
 
 import type {
@@ -151,7 +140,7 @@ function creditScoreCriterion(report: CreditReport): CriterionGrade {
   return {
     id: "credit-score",
     label: "Credit score over 680",
-    hint: "Lenders use your lowest score",
+    hint: "Your lowest score across bureaus matters most",
     status,
     bureaus,
   };
@@ -306,7 +295,7 @@ function card10kCriterion(report: CreditReport): CriterionGrade {
     threshold: 10000,
     id: "card-10k",
     label: "Has a credit card with $10K+ limit",
-    hint: "Drives better funding offers",
+    hint: "Demonstrates strong credit capacity",
   });
 }
 
@@ -401,6 +390,7 @@ export {
   type TradelineType,
   type Recommendation,
   type ActionType,
-  type RequirementResult,
-  type RequirementStatus,
+  type BuilderCheck,
+  type BuilderType,
+  type BuilderStatus,
 } from "./account-advisor.js";

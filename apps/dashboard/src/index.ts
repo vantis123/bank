@@ -193,8 +193,9 @@ app.post("/api/run", async (req, res) => {
       captureSource: cap.source,
       captureWarnings: cap.warnings,
       accountAdvisor: {
-        metCount: advisor.metCount,
+        presentCount: advisor.presentCount,
         totalCount: advisor.totalCount,
+        builders: advisor.builders,
         recommendations: advisor.recommendations,
         summary: advisor.summary,
       },

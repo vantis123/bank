@@ -19,7 +19,7 @@ Logs into MyFreeScoreNow, IdentityIQ, FreezeCard, or SmartCredit. Pulls the repo
 Most credit pros eyeball a credit report and guess at funding eligibility. That works until you scale. Bank standardizes the call:
 
 - Same 9 criteria, every client, every time
-- Per-bureau grading (because lenders use the lowest score)
+- Per-bureau grading (your lowest score across bureaus matters most)
 - Verdict + funding range you can defend to a client on the call
 - Luxury PDF you hand over instead of a screenshot
 

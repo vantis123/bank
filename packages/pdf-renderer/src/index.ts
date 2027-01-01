@@ -457,7 +457,7 @@ function buildPath(s: Scorecard) {
           "Hard fails block all unsecured funding paths",
           "Score and/or negative items below underwriting thresholds",
           "Open account count or age may also miss minimums",
-          "File needs cleanup before lenders will engage",
+          "File needs cleanup before credit applications will succeed",
         ],
       },
       next: {
@@ -540,7 +540,7 @@ function buildPath(s: Scorecard) {
         "Every criterion clears the ideal threshold",
         "Top-tier underwriting eligibility on personal & business",
         "No remediation needed — execute the funding plan",
-        "Profile defends against the toughest lender pulls",
+        "Profile is strong across all three bureaus",
       ],
     },
     next: {
@@ -683,8 +683,13 @@ function buildAdvisorView(advisor: AccountAdvisorResult) {
         ? "$" + inv.highestSingleLimit.toLocaleString("en-US")
         : "—",
     },
-    requirements: advisor.requirements,
-    metCount: advisor.metCount,
+    requirements: advisor.builders.map((b) => ({
+      id: b.type,
+      label: b.label,
+      description: b.detail,
+      result: { status: b.status === "present" ? "met" : "not-met", current: b.detail, target: b.label },
+    })),
+    metCount: advisor.presentCount,
     totalCount: advisor.totalCount,
   };
 

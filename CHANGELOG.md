@@ -2,7 +2,7 @@
 
 ## 1.1.0
 
-- feat: account advisor — detects existing account types (revolving, installment, auto, mortgage, student, AU), checks 10 lender funding requirements, and generates prioritized recommendations (which accounts to open, add, or fix)
+- feat: credit-builder advisor — detects existing account types (revolving, installment, auto, mortgage, student, AU) and identifies which credit-builder types are present or missing, with prioritized recommendations
 - feat: new `bank_account_advisor` MCP tool for AI agents to explain recommendations
 - feat: account advisor section in PDF report (inventory stats, requirements table, recommendation cards)
 - feat: advisor data included in dashboard and `bank_run_full` pipeline output
