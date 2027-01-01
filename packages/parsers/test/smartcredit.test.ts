@@ -166,6 +166,15 @@ assert(report.summary.transunion.inquiries === 3, `TU summary inquiries = 3 (got
 assert(report.summary.experian.inquiries === 2, `EX summary inquiries = 2 (got ${report.summary.experian.inquiries})`);
 assert(report.summary.equifax.inquiries === 2, `EQ summary inquiries = 2 (got ${report.summary.equifax.inquiries})`);
 
+// ── Personal Information ──
+console.log("\nPersonal Information:");
+assert(report.personalInfo.name?.transunion === "SAMPLE CLIENT", `TU name = ${report.personalInfo.name?.transunion}`);
+assert(report.personalInfo.name?.experian === "SAMPLE CLIENT", `EX name = ${report.personalInfo.name?.experian}`);
+assert(report.personalInfo.name?.equifax === "SAMPLE CLIENT", `EQ name = ${report.personalInfo.name?.equifax}`);
+assert(report.personalInfo.birthYear?.transunion === "01/15/1990", `TU DOB = ${report.personalInfo.birthYear?.transunion}`);
+assert(report.personalInfo.currentAddress?.transunion === "123 MAIN ST, DALLAS TX 75201", `TU addr = ${report.personalInfo.currentAddress?.transunion}`);
+assert(report.personalInfo.currentAddress?.equifax === "456 OAK AVE, PLANO TX 75024", `EQ addr = ${report.personalInfo.currentAddress?.equifax}`);
+
 // Fix #6: averageAgeMonths computed from opened dates
 assert(report.summary.transunion.averageAgeMonths !== undefined, "TU averageAgeMonths computed");
 assert(report.summary.transunion.averageAgeMonths! > 0, `TU averageAgeMonths > 0 (got ${report.summary.transunion.averageAgeMonths})`);

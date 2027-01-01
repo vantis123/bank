@@ -99,6 +99,42 @@ assert(report.personalInfo.name?.transunion === "SAMPLE CLIENT", `TU name = ${re
 assert(report.personalInfo.birthYear?.equifax === "1990", `EQ DOB = ${report.personalInfo.birthYear?.equifax}`);
 assert(report.personalInfo.currentAddress?.equifax === "123 MAIN ST, ANYTOWN, TX 75001", `EQ addr = ${report.personalInfo.currentAddress?.equifax}`);
 
+// ── Personal Info (horizontal layout) ─────────────────────────
+
+console.log("\nPersonal Information (horizontal 3-column layout):");
+const horizPIFixture = [
+  "Three Bureau Credit Report",
+  "Test Client | Jan 01, 2027",
+  "",
+  "Equifax1",
+  "650",
+  "Fair",
+  "Experian1",
+  "660",
+  "Fair",
+  "TransUnion1",
+  "670",
+  "Fair",
+  "",
+  "7. Personal Information",
+  "",
+  "Equifax Experian TransUnion",
+  "Name  JOHN A DOE  JOHN DOE  JOHN A. DOE",
+  "Date Of Birth  01/15/1990  01/15/1990  01/15/1990",
+  "Social Security Number  ***-**-1234  ***-**-5678  ***-**-9012",
+  "Address  123 MAIN ST  456 OAK AVE  123 MAIN ST",
+  "",
+  "8. Inquiries",
+].join("\n");
+
+const hpReport = parseFSNPDF(horizPIFixture);
+assert(hpReport.personalInfo.name?.equifax === "JOHN A DOE", `horiz PI: EQ name = ${hpReport.personalInfo.name?.equifax}`);
+assert(hpReport.personalInfo.name?.experian === "JOHN DOE", `horiz PI: EX name = ${hpReport.personalInfo.name?.experian}`);
+assert(hpReport.personalInfo.name?.transunion === "JOHN A. DOE", `horiz PI: TU name = ${hpReport.personalInfo.name?.transunion}`);
+assert(hpReport.personalInfo.birthYear?.equifax === "01/15/1990", `horiz PI: EQ DOB = ${hpReport.personalInfo.birthYear?.equifax}`);
+assert(hpReport.personalInfo.currentAddress?.equifax === "123 MAIN ST", `horiz PI: EQ addr = ${hpReport.personalInfo.currentAddress?.equifax}`);
+assert(hpReport.personalInfo.currentAddress?.experian === "456 OAK AVE", `horiz PI: EX addr = ${hpReport.personalInfo.currentAddress?.experian}`);
+
 // ── Inquiries (section 9 extraction) ────────────────────────────
 
 console.log("\nInquiries:");
@@ -201,6 +237,60 @@ const s8tu = s8hard.filter(i => i.bureau === "transunion");
 assert(s8tu.length === 4, `section-8: 4 TU inquiries (got ${s8tu.length})`);
 const s8soft = s8report.inquiries.filter(i => i.creditor.includes("LexisNexis"));
 assert(s8soft.length === 0, "section-8: soft inquiries excluded");
+
+// ── Inquiries (soft-first layout, no Hard header) ──────────────
+
+console.log("\nInquiries (soft-first, no Hard Inquiries header):");
+const softFirstFixture = [
+  "Three Bureau Credit Report",
+  "Test Client | Jan 01, 2027",
+  "",
+  "Equifax1",
+  "650",
+  "Fair",
+  "Experian1",
+  "660",
+  "Fair",
+  "TransUnion1",
+  "670",
+  "Fair",
+  "",
+  "8. Inquiries",
+  "",
+  "Soft Inquiries",
+  "You currently have no Soft Inquiries on your credit file.",
+  "",
+  "Equifax",
+  "",
+  "Date Company Address",
+  "Nov 09, 2026  CAPITAL ONE  Richmond, VA",
+  "Oct 15, 2026  CHASE  New York, NY",
+  "",
+  "Experian",
+  "",
+  "Date Company Address",
+  "Nov 01, 2026  BANK OF AMERICA  Charlotte, NC",
+  "",
+  "TransUnion",
+  "",
+  "Date Company Address",
+  "Sep 20, 2026  DISCOVER  Riverwoods, IL",
+  "Aug 10, 2026  AMEX  New York, NY",
+  "",
+  "9. Collections",
+].join("\n");
+
+const sfReport = parseFSNPDF(softFirstFixture);
+const sfHard = sfReport.inquiries.filter(i => i.type === "hard");
+assert(sfHard.length === 5, `soft-first: 5 hard inquiries (got ${sfHard.length})`);
+const sfEq = sfHard.filter(i => i.bureau === "equifax");
+assert(sfEq.length === 2, `soft-first: 2 EQ inquiries (got ${sfEq.length})`);
+const sfEx = sfHard.filter(i => i.bureau === "experian");
+assert(sfEx.length === 1, `soft-first: 1 EX inquiry (got ${sfEx.length})`);
+const sfTu = sfHard.filter(i => i.bureau === "transunion");
+assert(sfTu.length === 2, `soft-first: 2 TU inquiries (got ${sfTu.length})`);
+const sfSoft = sfReport.inquiries.filter(i => i.creditor.includes("Soft"));
+assert(sfSoft.length === 0, "soft-first: no soft inquiries leaked");
 
 // ── Summary ─────────────────────────────────────────────────────
 

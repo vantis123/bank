@@ -42,6 +42,20 @@ Inquiries (2 Years)
 2
 2
 
+Personal Information
+Name
+SAMPLE CLIENT
+SAMPLE CLIENT
+SAMPLE CLIENT
+Date of Birth
+01/15/1990
+01/15/1990
+01/15/1990
+Current Address
+123 MAIN ST, DALLAS TX 75201
+123 MAIN ST, DALLAS TX 75201
+456 OAK AVE, PLANO TX 75024
+
 Account History
 
 TransUnion®

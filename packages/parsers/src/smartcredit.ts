@@ -19,6 +19,7 @@ import type {
   BureauSummary,
   CreditReport,
   Inquiry,
+  PersonalInfo,
 } from "./types.ts";
 import {
   categorizeBureau,
@@ -78,6 +79,7 @@ export function parseSmartCredit(text: string): CreditReport {
   parseScores(lines, report);
   parseReportDate(lines, report);
   parseSummaryStats(lines, report);
+  parsePersonalInfo(lines, report);
   parseAccountHistory(lines, report);
   parseInquiries(lines, report);
   computeAverageAge(report);
@@ -186,6 +188,90 @@ function parseSummaryStats(lines: string[], report: CreditReport): void {
       }
     }
   }
+}
+
+const PI_LABELS = new Set([
+  "name", "date of birth", "current address", "address",
+  "ssn", "social security number", "employer", "phone",
+  "personal information",
+]);
+
+function parsePersonalInfo(lines: string[], report: CreditReport): void {
+  const trimmed = lines.map(l => l.trim());
+  let start = -1;
+  for (let i = 0; i < trimmed.length; i++) {
+    if (/^Personal\s+Information$/i.test(trimmed[i]!)) {
+      start = i + 1;
+      break;
+    }
+  }
+  if (start < 0) return;
+
+  const end = Math.min(start + 60, trimmed.length);
+  const info: PersonalInfo = {};
+
+  type PIField = "name" | "birthYear" | "currentAddress" | "employer" | "phone";
+
+  const fieldMap: [RegExp, PIField][] = [
+    [/^Name$/i, "name"],
+    [/^Date of Birth$/i, "birthYear"],
+    [/^(Current\s+)?Address$/i, "currentAddress"],
+    [/^Employer$/i, "employer"],
+    [/^Phone$/i, "phone"],
+  ];
+
+  function isPILabel(line: string): boolean {
+    return PI_LABELS.has(line.toLowerCase()) || /^(Current\s+)?Address$/i.test(line);
+  }
+
+  function readValues(idx: number): string[] {
+    const values: string[] = [];
+    for (let k = idx; k < end && values.length < 3; k++) {
+      const val = trimmed[k]!;
+      if (!val) continue;
+      if (isPILabel(val)) break;
+      if (isBureauHeader(val)) break;
+      if (/^Account History$/i.test(val)) break;
+      values.push(val);
+    }
+    return values;
+  }
+
+  function toPerBureau(values: string[]): Partial<Record<Bureau, string>> | null {
+    if (values.length === 0) return null;
+    const result: Partial<Record<Bureau, string>> = {};
+    if (values.length >= 3) {
+      result[BUREAU_ORDER[0]!] = values[0]!;
+      result[BUREAU_ORDER[1]!] = values[1]!;
+      result[BUREAU_ORDER[2]!] = values[2]!;
+    } else if (values.length === 1) {
+      const parts = values[0]!.split(/\s{2,}/).map(s => s.trim()).filter(Boolean);
+      if (parts.length >= 3) {
+        result[BUREAU_ORDER[0]!] = parts[0]!;
+        result[BUREAU_ORDER[1]!] = parts[1]!;
+        result[BUREAU_ORDER[2]!] = parts[2]!;
+      } else {
+        for (const b of BUREAU_ORDER) result[b] = values[0]!;
+      }
+    }
+    return result;
+  }
+
+  for (let i = start; i < end; i++) {
+    const line = trimmed[i]!;
+    if (/^Account History$/i.test(line)) break;
+    if (isBureauHeader(line)) continue;
+
+    for (const [re, field] of fieldMap) {
+      if (!re.test(line)) continue;
+      const values = readValues(i + 1);
+      const mapped = toPerBureau(values);
+      if (mapped) info[field] = mapped;
+      break;
+    }
+  }
+
+  report.personalInfo = info;
 }
 
 const ACCOUNT_DETAIL_LABELS = new Set([
