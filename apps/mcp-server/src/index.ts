@@ -335,6 +335,19 @@ server.registerTool(
       report = parseFSNAny(cap.text);
     }
     if (args.platform === "freezecard") report.platform = "freezecard";
+
+    const hasScores = report.scores.transunion || report.scores.experian || report.scores.equifax;
+    if (report.errors.length > 0 || (!hasScores && report.accounts.length === 0)) {
+      return jsonResult({
+        ok: false,
+        stage: "parse",
+        error: report.errors.length > 0
+          ? `Parse errors: ${report.errors.join("; ")}`
+          : "No scores and no accounts found — report may be empty or unparseable",
+        warnings: [...(cap.warnings ?? []), ...report.errors],
+      });
+    }
+
     const scorecard = computeScorecard(report);
     const outPath =
       args.outputPath ??

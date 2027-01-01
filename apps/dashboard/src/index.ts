@@ -86,6 +86,20 @@ app.post("/api/run", async (req, res) => {
       body.platform === "iiq" ? parseIIQ(cap.text) : parseFSNAny(cap.text);
     if (body.platform === "smartcredit") report.platform = "smartcredit";
     if (body.platform === "freezecard") report.platform = "freezecard";
+
+    const hasScores = report.scores.transunion || report.scores.experian || report.scores.equifax;
+    if (report.errors.length > 0 || (!hasScores && report.accounts.length === 0)) {
+      return res.status(200).json({
+        ok: false,
+        stage: "parse",
+        error: report.errors.length > 0
+          ? `Parse errors: ${report.errors.join("; ")}`
+          : "No scores and no accounts found — report may be empty or unparseable",
+        warnings: [...(cap.warnings ?? []), ...report.errors],
+        screenshots: cap.screenshots.map((p) => "/reports/" + basename(p)),
+      });
+    }
+
     const scorecard = computeScorecard(report);
 
     const fileName = `${slug(body.clientName)}-bank-report-${Date.now()}.pdf`;

@@ -248,7 +248,12 @@ function parseAccountHistory(lines: string[], report: CreditReport): void {
       if (isBureauHeader(line)) continue;
       if (/^(Recently|Newly)\s+Added$/i.test(line)) continue;
       if (/\d+%\s*utilization/i.test(line)) continue;
-      creditor = line.replace(/\s+[*#X]{2,}\d{2,}$/, "").trim() || line;
+      if (/^Credit Utilization$/i.test(line)) continue;
+      if (/^(Open|Closed|In Dispute|Recently Removed)$/i.test(line)) continue;
+      if (/^Closed On\s+/i.test(line)) continue;
+      if (/^Last Payment:/i.test(line)) continue;
+      if (/^\d+(\.\d+)?%$/.test(line)) continue;
+      creditor = line.replace(/\s+[*#X]{2,}(\d+)?$/, "").trim() || line;
       break;
     }
 
@@ -405,15 +410,32 @@ function parseInquiries(lines: string[], report: CreditReport): void {
     }
 
     const dateMatch = line.match(/(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/);
-    if (dateMatch && i > 0) {
-      const creditorLine = trimmed[i - 1] ?? "Unknown";
-      const creditorStripped = stripBureauSymbols(creditorLine).toLowerCase();
-      if (
-        creditorLine &&
-        !creditorLine.match(/^\d{1,2}[\/\-]/) &&
-        !bureauMap[creditorStripped] &&
-        !/^Creditor Contacts/i.test(creditorLine)
-      ) {
+    if (dateMatch) {
+      let creditorLine = "Unknown";
+      let nextBureau: Bureau | undefined;
+      for (let k = i + 1; k < trimmed.length; k++) {
+        const next = trimmed[k] ?? "";
+        if (!next) continue;
+        if (/^Creditor Contacts/i.test(next)) break;
+        const nextStripped = stripBureauSymbols(next).toLowerCase();
+        if (bureauMap[nextStripped]) {
+          nextBureau = bureauMap[nextStripped];
+          break;
+        }
+        if (!next.match(/^\d{1,2}[\/\-]/)) {
+          creditorLine = next;
+          for (let m = k + 1; m < trimmed.length; m++) {
+            const after = trimmed[m] ?? "";
+            if (!after) continue;
+            const afterStripped = stripBureauSymbols(after).toLowerCase();
+            if (bureauMap[afterStripped]) nextBureau = bureauMap[afterStripped];
+            break;
+          }
+          break;
+        }
+        break;
+      }
+      if (creditorLine !== "Unknown") {
         report.inquiries.push({
           bureau: currentBureau,
           creditor: creditorLine,
@@ -421,6 +443,7 @@ function parseInquiries(lines: string[], report: CreditReport): void {
           type: "hard",
         });
       }
+      if (nextBureau) currentBureau = nextBureau;
     }
   }
 }

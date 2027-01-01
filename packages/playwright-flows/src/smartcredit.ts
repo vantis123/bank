@@ -235,11 +235,26 @@ export async function smartcreditLogin(
 
 async function dismissModalOverlay(ctx: FlowContext): Promise<void> {
   try {
-    const overlay = ctx.page.locator('[data-test-id="dialog-modal-overlay"]');
-    if (await overlay.isVisible({ timeout: 2000 })) {
+    const modal = ctx.page.locator('[data-test-id="dialog-modal-overlay"], [class*="modal"], [role="dialog"]');
+    if (await modal.isVisible({ timeout: 2000 })) {
       ctx.log("  -> Dismissing modal overlay");
-      await overlay.click();
+      const closeBtn = ctx.page.locator(
+        '[data-test-id="dialog-modal-overlay"] button[aria-label="Close"], ' +
+        '[class*="modal"] button[aria-label="Close"], ' +
+        '[role="dialog"] button[aria-label="Close"], ' +
+        '[class*="modal-close"], [class*="close-button"], ' +
+        'button:has-text("Close"), button:has-text("×")'
+      ).first();
+      if (await closeBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+        await closeBtn.click();
+      } else {
+        await ctx.page.keyboard.press("Escape");
+      }
       await sleep(500);
+      if (await modal.isVisible({ timeout: 500 }).catch(() => false)) {
+        await ctx.page.keyboard.press("Escape");
+        await sleep(500);
+      }
     }
   } catch {}
 }
@@ -319,23 +334,19 @@ export async function smartcreditCaptureReport(
     );
   }
 
-  const dashText = await ctx.page.evaluate(() =>
-    (document.body?.innerText || "").toLowerCase()
-  );
-  if (
-    dashText.includes("order a 3-bureau report") ||
-    dashText.includes("purchase a report") ||
-    (dashText.includes("order") && dashText.includes("3-bureau") && !dashText.includes("account history"))
-  ) {
-    throw new Error(
-      "SmartCredit dashboard shows 'order a 3-bureau report' — client does not have " +
-      "an existing 3B report available. Will not order one automatically."
-    );
-  }
-
   const nav = await navigateToReport(ctx);
   if (!nav) {
     ctx.warnings.push("Could not navigate to a credit-report page; capturing dashboard");
+  }
+
+  const reportText = await ctx.page.evaluate(() =>
+    (document.body?.innerText || "").toLowerCase()
+  );
+  if (!reportText.includes("account history")) {
+    throw new Error(
+      "SmartCredit /reports/3b page does not contain Account History — client may not " +
+      "have an existing 3B report. Will not order one automatically."
+    );
   }
 
   ctx.log("  -> Scrolling to trigger lazy content");
