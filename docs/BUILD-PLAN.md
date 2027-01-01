@@ -4,12 +4,12 @@
 
 ## Phase 0 — Scaffold ✅
 
-- [x] npm workspaces monorepo at `/Users/Krownz/bank/`
+- [x] npm workspaces monorepo
 - [x] Apps: `dashboard`, `mcp-server`, `landing`
 - [x] Packages: `parsers`, `playwright-flows`, `pdf-renderer`, `funding-rules`
 - [x] Root README + CLAUDE.md + .gitignore + this build plan
 - [ ] Git init + initial commit
-- [ ] Create private GitHub repo (Phillip says go)
+- [ ] Create private GitHub repo
 
 ## Phase 1 — Parsers (1 day)
 
@@ -35,7 +35,7 @@ Strip dispute-fox business logic, keep credit report parsing only. Add Vitest te
 
 ## Phase 3 — Funding rules engine (1 day)
 
-**Phillip teaches the algorithm.** Encode his rules:
+Encode the funding qualification rules:
 - `estimatePersonalFunding(parsedReport) → { low, high, tier }`
 - `estimateBusinessFunding(parsedReport) → { low, high, tier }`
 - `recommendRoute(parsedReport) → "dispute-first" | "funding-now" | "parallel-track"`

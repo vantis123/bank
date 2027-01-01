@@ -98,7 +98,7 @@ function parseArgs(argv: string[]): CliOpts {
     client: {
       name: clientName,
       reportDate: report.reportDate ?? "—",
-      preparer: opts.preparer ?? "Phillip Rivera",
+      preparer: opts.preparer ?? "Arvantis Tech",
       phone: opts.phone,
       email: opts.email,
     },

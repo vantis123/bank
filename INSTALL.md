@@ -96,4 +96,4 @@ Delete that folder anytime to wipe all client data.
 
 **Capture says login failed** — The credentials may be wrong, or the client's MFSN account isn't fully verified. Bank tries the new + legacy MFSN sites; if both fail, your client may need to verify their email first.
 
-**Anything else** — DM Phillip with the Terminal output.
+**Anything else** — Open a GitHub issue with the Terminal output.
