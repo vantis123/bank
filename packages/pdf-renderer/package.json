@@ -9,7 +9,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "echo 'Phase 4 — tests not written yet'",
+    "test": "tsx test/derive-status-label.test.ts",
     "e2e:sample": "tsx test/e2e-sample.ts"
   },
   "dependencies": {
