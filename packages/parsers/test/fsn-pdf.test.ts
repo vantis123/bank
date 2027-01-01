@@ -421,6 +421,54 @@ assert(
   `former-addr: EQ addr does not contain ANCIENT`
 );
 
+// ── Single-space address columns (MFSN print layout) ──────────
+
+console.log("\nSingle-space address columns:");
+const singleSpaceAddrFixture = [
+  "Three Bureau Credit Report",
+  "Test Client | Jan 01, 2027",
+  "",
+  "Equifax1",
+  "650",
+  "Fair",
+  "Experian1",
+  "660",
+  "Fair",
+  "TransUnion1",
+  "670",
+  "Fair",
+  "",
+  "7. Personal Information",
+  "",
+  "Equifax Experian TransUnion",
+  "Name  JOHN DOE  JOHN DOE  JOHN DOE",
+  "Address 100 FIRST ST 200 SECOND AVE 300 THIRD DR",
+  "ALPHATOWN TX 75001 BETATOWN CA 90001 GAMMATOWN NY 10001",
+  "Status Current Current Current",
+  "",
+  "8. Inquiries",
+].join("\n");
+
+const ssReport = parseFSNPDF(singleSpaceAddrFixture);
+const ssAddr = ssReport.personalInfo.currentAddress;
+assert(ssAddr !== undefined, "single-space: currentAddress parsed");
+assert(
+  ssAddr?.equifax === "100 FIRST ST, ALPHATOWN TX 75001",
+  `single-space: EQ addr = one street + one city/zip (got "${ssAddr?.equifax}")`
+);
+assert(
+  ssAddr?.experian === "200 SECOND AVE, BETATOWN CA 90001",
+  `single-space: EX addr = one street + one city/zip (got "${ssAddr?.experian}")`
+);
+assert(
+  ssAddr?.transunion === "300 THIRD DR, GAMMATOWN NY 10001",
+  `single-space: TU addr = one street + one city/zip (got "${ssAddr?.transunion}")`
+);
+assert(
+  !/75001.*90001/.test(ssAddr?.equifax ?? ""),
+  `single-space: EQ addr not doubled (no multiple ZIPs)`
+);
+
 // ── Summary ─────────────────────────────────────────────────────
 
 console.log(`\n${"=".repeat(50)}`);
