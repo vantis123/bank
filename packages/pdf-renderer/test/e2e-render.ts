@@ -8,7 +8,7 @@
  *     [--out <path-to-pdf>]
  *
  * For quick repeat tests on a fixture, you can also call it without flags
- * and it will fall back to Adam's saved fixture.
+ * and it will fall back to the sample saved fixture.
  */
 
 import { readFile, mkdir } from "node:fs/promises";
@@ -27,7 +27,7 @@ const DEFAULT_FIXTURE = resolve(
   "..",
   "parsers",
   "fixtures",
-  "fsn-adam.txt"
+  "fsn-sample.txt"
 );
 const DIST = resolve(ROOT, "dist");
 
@@ -126,7 +126,7 @@ function guessPlatform(p: string): "fsn" | "iiq" {
 
 function guessName(p: string): string {
   const b = basename(p, ".txt");
-  // patterns: fsn-adam, iiq-hannah, fsn-nathaniel-altman-<ts>
+  // patterns: fsn-sample, iiq-hannah, fsn-nathaniel-altman-<ts>
   const cleaned = b.replace(/^(fsn|iiq)[-_]/i, "").replace(/[-_]?\d{6,}$/, "");
   return cleaned
     .split(/[-_]/)
