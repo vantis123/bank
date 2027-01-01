@@ -28,7 +28,7 @@ import {
 } from "@bank/parsers";
 import { computeScorecard, type Scorecard } from "@bank/funding-rules";
 import { renderBankPdf } from "@bank/pdf-renderer";
-import { captureFSN, captureIIQ, captureSmartCredit, captureFreezeCard } from "@bank/playwright-flows";
+import { captureFSN, captureIIQ, captureSmartCredit, captureFreezeCard, freezeCardStatus } from "@bank/playwright-flows";
 
 const server = new McpServer(
   {
@@ -48,6 +48,8 @@ const server = new McpServer(
       "only when the user wants finer control — e.g., reviewing the parsed accounts before " +
       "scoring, scoring text the user pasted manually, or rendering a report from a " +
       "previously captured fixture.\n\n" +
+      "FREEZE STATUS: For SmartCredit clients, `bank_freeze_status` reads the current " +
+      "freeze/lock state per bureau (read-only — no freeze/unfreeze actions).\n\n" +
       "NOTE: Bank opens a real browser window during capture so the user can see it work. " +
       "All processing is local — no client data ever leaves the user's machine.",
   }
@@ -343,6 +345,41 @@ server.registerTool(
       captureSource: cap.source,
       captureWarnings: cap.warnings,
     });
+  }
+);
+
+// ───────────── bank_freeze_status ───────────────────────────────────
+
+server.registerTool(
+  "bank_freeze_status",
+  {
+    title: "Check credit freeze status",
+    description:
+      "Logs into SmartCredit and reads the current freeze/lock status for " +
+      "each of the three bureaus (Equifax, Experian, TransUnion). Returns " +
+      "frozen, unfrozen, locked, or unknown per bureau. Read-only — no " +
+      "freeze/unfreeze actions.",
+    inputSchema: {
+      username: z.string().describe("SmartCredit login email"),
+      password: z.string().describe("SmartCredit login password"),
+      headed: z
+        .boolean()
+        .default(true)
+        .describe("Show the browser window (default true)"),
+    },
+  },
+  async (args) => {
+    const sandboxDir = DEFAULT_SANDBOX;
+    await mkdir(sandboxDir, { recursive: true });
+
+    const result = await freezeCardStatus({
+      username: args.username,
+      password: args.password,
+      headed: args.headed,
+      sandboxDir,
+    });
+
+    return jsonResult(result);
   }
 );
 

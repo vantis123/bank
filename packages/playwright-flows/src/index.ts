@@ -13,6 +13,10 @@ import { fsnLogin, fsnCaptureReport } from "./fsn.ts";
 import { iiqLogin, iiqCaptureReport } from "./iiq.ts";
 import { smartcreditLogin, smartcreditCaptureReport } from "./smartcredit.ts";
 import { freezecardLogin, freezecardCaptureReport } from "./freezecard.ts";
+import {
+  readFreezeStatus,
+  type FreezeCardResult,
+} from "./freeze-manage.ts";
 import { defaultLogger, ensureSandbox } from "./util.ts";
 import type {
   CaptureOptions,
@@ -27,6 +31,12 @@ export type {
   CaptureSource,
   Platform,
 } from "./types.ts";
+
+export type {
+  FreezeCardResult,
+  BureauFreezeState,
+  FreezeStatus,
+} from "./freeze-manage.ts";
 
 export async function captureFSN(opts: CaptureOptions): Promise<CaptureResult> {
   return runFlow("fsn", opts, async (ctx) => {
@@ -54,6 +64,38 @@ export async function captureFreezeCard(opts: CaptureOptions): Promise<CaptureRe
     await freezecardLogin(ctx, opts.username, opts.password);
     return freezecardCaptureReport(ctx);
   });
+}
+
+export async function freezeCardStatus(
+  opts: CaptureOptions
+): Promise<FreezeCardResult> {
+  const log = opts.onLog ?? defaultLogger;
+  const sandboxDir = await ensureSandbox(opts.sandboxDir);
+  const headed = opts.headed ?? true;
+
+  log(`FreezeCard status — SmartCredit — ${opts.username}`);
+  const browser = await chromium.launch({ headless: !headed });
+  const context = await browser.newContext({
+    viewport: { width: 1366, height: 900 },
+    userAgent:
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
+  });
+  const page = await context.newPage();
+  const ctx: FlowContext = { page, context, sandboxDir, log, warnings: [], screenshots: [] };
+
+  try {
+    await smartcreditLogin(ctx, opts.username, opts.password);
+    return await readFreezeStatus(ctx);
+  } catch (err) {
+    return {
+      ok: false,
+      states: [],
+      warnings: ctx.warnings,
+      error: (err as Error).message,
+    };
+  } finally {
+    await browser.close().catch(() => {});
+  }
 }
 
 // ── plumbing ─────────────────────────────────────────────────────

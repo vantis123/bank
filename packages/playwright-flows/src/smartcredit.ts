@@ -1,11 +1,16 @@
 /**
  * SmartCredit capture flow.
  *
- * SmartCredit uses the same ConsumerDirect engine as MyFreeScoreNow.
- * Login at smartcredit.com, navigate to the 3-bureau report, capture
- * via the same strategies as FSN (print popup → download → tradeline loop).
+ * Ported from the CredStack engine's headful-stealth SmartCredit pull.
+ * SmartCredit (member.smartcredit.com) uses bot detection, so we:
+ *   1. Mask webdriver fingerprints (same as the proven CredStack pattern)
+ *   2. Login with email + password
+ *   3. Navigate to the 3-Bureau Credit Report page
+ *   4. Scroll to load all lazy content
+ *   5. Capture via print popup → download → tradeline loop (ConsumerDirect engine)
  *
- * The captured text parses through parseFSN (the FSN/SmartCredit parser).
+ * Unlike FSN/IIQ, SmartCredit may show a "security verification" interstitial
+ * or a billing banner — both are handled without aborting.
  */
 
 import type { Page } from "playwright";
@@ -33,21 +38,50 @@ async function extractPdfText(path: string): Promise<string> {
 }
 
 const SC_LOGIN_URLS = [
-  "https://www.smartcredit.com/login",
-  "https://app.smartcredit.com/login",
   "https://member.smartcredit.com/login",
+  "https://app.smartcredit.com/login",
+  "https://www.smartcredit.com/login",
 ];
 
 const SC_REPORT_URLS = [
+  "https://member.smartcredit.com/report/3b",
+  "https://member.smartcredit.com/report",
+  "https://member.smartcredit.com/credit-report",
+  "https://member.smartcredit.com/dashboard/report",
+  "https://member.smartcredit.com/member/credit-report/smart-3b/",
+  "https://member.smartcredit.com/member/credit-report/smart-3b",
   "https://app.smartcredit.com/credit-report",
   "https://app.smartcredit.com/3b-report",
   "https://app.smartcredit.com/report",
-  "https://member.smartcredit.com/member/credit-report/smart-3b/",
-  "https://member.smartcredit.com/member/credit-report/smart-3b",
-  "https://member.smartcredit.com/credit-report",
   "https://member.smartcredit.com/3b-report",
   "https://www.smartcredit.com/credit-report",
   "https://www.smartcredit.com/3b-report",
+];
+
+const BOT_PHRASES = [
+  "security verification",
+  "verify you are human",
+  "are you a robot",
+  "captcha",
+  "unusual traffic",
+  "security service",
+];
+
+const AUTH_FAIL_PHRASES = [
+  "invalid email",
+  "invalid password",
+  "incorrect password",
+  "login failed",
+  "unable to log in",
+  "does not match",
+  "not recognized",
+];
+
+const BILLING_PHRASES = [
+  "subscription",
+  "expired",
+  "renew",
+  "plan has expired",
 ];
 
 export async function smartcreditLogin(
@@ -55,6 +89,11 @@ export async function smartcreditLogin(
   username: string,
   password: string
 ): Promise<void> {
+  // Mask webdriver fingerprint before any navigation (CredStack stealth pattern)
+  await ctx.page.addInitScript(() => {
+    Object.defineProperty(navigator, "webdriver", { get: () => undefined });
+  });
+
   let lastErr: Error | null = null;
 
   for (const loginUrl of SC_LOGIN_URLS) {
@@ -66,19 +105,30 @@ export async function smartcreditLogin(
       });
       await sleep(3000);
 
+      // Bot-wall detection on login page
+      const bodyText = await ctx.page.evaluate(() =>
+        (document.body?.innerText || "").toLowerCase()
+      );
+      if (BOT_PHRASES.some((p) => bodyText.includes(p))) {
+        throw new Error(
+          "SmartCredit bot wall detected on login page — headful mode required"
+        );
+      }
+
       const userField = await findVisible(ctx.page, [
-        'input[type="email"]',
         'input[name="email"]',
+        'input[type="email"]',
         'input[name="username"]',
         'input[name="userName"]',
         "#email",
+        "#login-email",
         "#username",
         'input[placeholder*="email" i]',
         'input[autocomplete="username"]',
       ]);
       const passField = await findVisible(ctx.page, [
-        'input[type="password"]',
         'input[name="password"]',
+        'input[type="password"]',
         "#password",
       ]);
 
@@ -87,6 +137,7 @@ export async function smartcreditLogin(
         continue;
       }
 
+      ctx.log("  -> Filling credentials");
       await ctx.page.fill(userField, username);
       await sleep(400);
       await ctx.page.fill(passField, password);
@@ -97,6 +148,8 @@ export async function smartcreditLogin(
         'button:has-text("Sign In")',
         'button:has-text("Log In")',
         'button:has-text("Login")',
+        ".login-btn",
+        ".btn-login",
         'a:has-text("Sign In")',
       ];
       const submit = await findVisible(ctx.page, submitSelectors);
@@ -115,16 +168,47 @@ export async function smartcreditLogin(
       const finalUrl = ctx.page.url();
       ctx.log(`  -> Post-login URL: ${finalUrl}`);
 
+      // Bot-wall detection after login
+      const postBody = await ctx.page.evaluate(() =>
+        (document.body?.innerText || "").toLowerCase()
+      );
+      if (BOT_PHRASES.some((p) => postBody.includes(p))) {
+        throw new Error("SmartCredit security check after login — try again later");
+      }
+
+      const stillOnLogin =
+        finalUrl.includes("/login") || finalUrl.includes("/signin");
+
+      // Auth-failure detection
+      if (stillOnLogin && AUTH_FAIL_PHRASES.some((p) => postBody.includes(p))) {
+        throw new Error("SmartCredit login failed — invalid credentials");
+      }
+
+      if (stillOnLogin) {
+        // SPA: might have navigated in-place — check for dashboard hints
+        const hints = await ctx.page.$$(
+          'nav, .dashboard, .sidebar, [class*="dashboard"], [class*="member"]'
+        );
+        if (hints.length === 0) {
+          ctx.log(`  -> Landed on ${finalUrl} — not a dashboard, trying next`);
+          continue;
+        }
+      }
+
       if (
         /\/enroll\//i.test(finalUrl) ||
-        /\/login\b/i.test(finalUrl) ||
         /\/signup\b/i.test(finalUrl)
       ) {
         ctx.log(`  -> Landed on ${finalUrl} — not a dashboard, trying next`);
         continue;
       }
 
-      ctx.log(`  -> Logged in to SmartCredit`);
+      // Billing interstitial — creds are valid, warn but don't abort
+      if (BILLING_PHRASES.some((p) => postBody.includes(p)) && !stillOnLogin) {
+        ctx.warnings.push("SmartCredit account has a billing/subscription issue");
+      }
+
+      ctx.log(`  -> SmartCredit login OK`);
       return;
     } catch (err) {
       lastErr = err as Error;
