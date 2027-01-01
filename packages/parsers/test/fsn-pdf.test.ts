@@ -90,6 +90,15 @@ console.log("\nTOC filtering:");
 const capOneCount = report.accounts.filter(a => a.creditor.includes("Capital One") && a.category !== "collection").length;
 assert(capOneCount === 1, `Capital One appears once, not duplicated from TOC (count=${capOneCount})`);
 
+// ── Personal Information ────────────────────────────────────────
+
+console.log("\nPersonal Information:");
+assert(report.personalInfo.name?.equifax === "SAMPLE CLIENT", `EQ name = ${report.personalInfo.name?.equifax}`);
+assert(report.personalInfo.name?.experian === "SAMPLE CLIENT", `EX name = ${report.personalInfo.name?.experian}`);
+assert(report.personalInfo.name?.transunion === "SAMPLE CLIENT", `TU name = ${report.personalInfo.name?.transunion}`);
+assert(report.personalInfo.birthYear?.equifax === "1990", `EQ DOB = ${report.personalInfo.birthYear?.equifax}`);
+assert(report.personalInfo.currentAddress?.equifax === "123 MAIN ST, ANYTOWN, TX 75001", `EQ addr = ${report.personalInfo.currentAddress?.equifax}`);
+
 // ── Inquiries (section 9 extraction) ────────────────────────────
 
 console.log("\nInquiries:");
@@ -124,6 +133,74 @@ assert(collections.every(a => a.isNegative), "all collections marked negative");
 
 console.log("\nHealth:");
 assert(report.errors.length === 0, `no errors (got ${report.errors.length})`);
+
+// ── Inquiries with non-9 section number ────────────────────────
+
+console.log("\nInquiries (section 8 layout):");
+const section8Fixture = [
+  "Three Bureau Credit Report",
+  "Test Client | Jan 01, 2027",
+  "",
+  "Equifax1",
+  "650",
+  "Fair",
+  "Experian1",
+  "660",
+  "Fair",
+  "TransUnion1",
+  "670",
+  "Fair",
+  "",
+  "8. Inquiries",
+  "",
+  "Hard Inquiries",
+  "",
+  "Equifax",
+  "",
+  "Date Company Address",
+  "Nov 01, 2026  Bank of America  Charlotte, NC",
+  "Oct 15, 2026  Chase  New York, NY",
+  "Sep 20, 2026  Discover  Riverwoods, IL",
+  "",
+  "Experian",
+  "",
+  "Date Company Address",
+  "Nov 01, 2026  Bank of America  Charlotte, NC",
+  "Oct 01, 2026  Citi  Sioux Falls, SD",
+  "Sep 01, 2026  Amex  New York, NY",
+  "Aug 01, 2026  Wells Fargo  San Francisco, CA",
+  "Jul 01, 2026  Synchrony  Stamford, CT",
+  "Jun 01, 2026  Barclays  Wilmington, DE",
+  "",
+  "TransUnion",
+  "",
+  "Date Company Address",
+  "Nov 01, 2026  Bank of America  Charlotte, NC",
+  "Oct 01, 2026  Citi  Sioux Falls, SD",
+  "Sep 01, 2026  Amex  New York, NY",
+  "Aug 01, 2026  Capital One  Richmond, VA",
+  "",
+  "Soft Inquiries",
+  "",
+  "Equifax",
+  "",
+  "Date Company Address",
+  "Dec 01, 2026  LexisNexis  Atlanta, GA",
+  "",
+  "9. Collections",
+].join("\n");
+
+const s8report = parseFSNPDF(section8Fixture);
+const s8hard = s8report.inquiries.filter(i => i.type === "hard");
+assert(s8hard.length === 13, `section-8: 13 hard inquiries (got ${s8hard.length})`);
+const s8eq = s8hard.filter(i => i.bureau === "equifax");
+assert(s8eq.length === 3, `section-8: 3 EQ inquiries (got ${s8eq.length})`);
+const s8ex = s8hard.filter(i => i.bureau === "experian");
+assert(s8ex.length === 6, `section-8: 6 EX inquiries (got ${s8ex.length})`);
+const s8tu = s8hard.filter(i => i.bureau === "transunion");
+assert(s8tu.length === 4, `section-8: 4 TU inquiries (got ${s8tu.length})`);
+const s8soft = s8report.inquiries.filter(i => i.creditor.includes("LexisNexis"));
+assert(s8soft.length === 0, "section-8: soft inquiries excluded");
 
 // ── Summary ─────────────────────────────────────────────────────
 

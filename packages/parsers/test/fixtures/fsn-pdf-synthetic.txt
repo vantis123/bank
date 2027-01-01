@@ -77,6 +77,35 @@ Charge Off Amount $5,200 $5,200 N/A
 Collection Account 0 0 N/A
 Charge Off 1 1 N/A
 
+7. Personal Information
+
+Name
+Equifax
+SAMPLE CLIENT
+Experian
+SAMPLE CLIENT
+TransUnion
+SAMPLE CLIENT
+
+Date of Birth
+Equifax
+1990
+Experian
+1990
+TransUnion
+1990
+
+Current Address
+Equifax
+123 MAIN ST
+ANYTOWN, TX 75001
+Experian
+123 MAIN ST
+ANYTOWN, TX 75001
+TransUnion
+123 MAIN ST
+ANYTOWN, TX 75001
+
 9. Inquiries
 
 Hard Inquiries
