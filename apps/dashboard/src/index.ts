@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 import { mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 
-import { parseFSNAny, parseIIQ } from "@bank/parsers";
+import { parseFSNAny, parseIIQ, isFSNPdfFormat, extractPdfPositionedItems } from "@bank/parsers";
+import type { PositionedItem } from "@bank/parsers";
 import { computeScorecard } from "@bank/funding-rules";
 import { renderBankPdf } from "@bank/pdf-renderer";
 import { captureFSN, captureIIQ, captureSmartCredit, captureFreezeCard } from "@bank/playwright-flows";
@@ -82,8 +83,12 @@ app.post("/api/run", async (req, res) => {
       });
     }
 
+    let posItems: PositionedItem[] | undefined;
+    if (body.platform !== "iiq" && cap.pdfPath && isFSNPdfFormat(cap.text)) {
+      try { posItems = await extractPdfPositionedItems(cap.pdfPath); } catch { /* fall back to text */ }
+    }
     const report =
-      body.platform === "iiq" ? parseIIQ(cap.text) : parseFSNAny(cap.text);
+      body.platform === "iiq" ? parseIIQ(cap.text) : parseFSNAny(cap.text, posItems);
     if (body.platform === "smartcredit") report.platform = "smartcredit";
     if (body.platform === "freezecard") report.platform = "freezecard";
 

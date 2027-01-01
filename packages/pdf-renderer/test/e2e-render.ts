@@ -16,7 +16,7 @@ import { resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
-import { parseFSNAny, parseIIQ, parseSmartCredit } from "@bank/parsers";
+import { parseFSNAny, parseIIQ, parseSmartCredit, isFSNPdfFormat, extractPdfPositionedItems, type PositionedItem } from "@bank/parsers";
 import { computeScorecard } from "@bank/funding-rules";
 import { renderBankPdf } from "../src/index.ts";
 
@@ -79,7 +79,11 @@ function parseArgs(argv: string[]): CliOpts {
   console.log(`      ${text.length.toLocaleString()} chars · platform=${platform}`);
 
   console.log(`\n[2/4] Parsing…`);
-  const report = platform === "smartcredit" ? parseSmartCredit(text) : platform === "iiq" ? parseIIQ(text) : parseFSNAny(text);
+  let posItems: PositionedItem[] | undefined;
+  if (platform !== "iiq" && platform !== "smartcredit" && fixturePath.endsWith(".pdf") && isFSNPdfFormat(text)) {
+    try { posItems = await extractPdfPositionedItems(fixturePath); } catch { /* text fallback */ }
+  }
+  const report = platform === "smartcredit" ? parseSmartCredit(text) : platform === "iiq" ? parseIIQ(text) : parseFSNAny(text, posItems);
   console.log(
     `      Scores: EQ=${report.scores.equifax ?? "—"} EX=${report.scores.experian ?? "—"} TU=${report.scores.transunion ?? "—"}`
   );

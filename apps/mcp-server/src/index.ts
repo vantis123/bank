@@ -26,7 +26,10 @@ import {
   parseIIQ,
   parseSmartCredit,
   looksLikeSmartCredit3B,
+  isFSNPdfFormat,
+  extractPdfPositionedItems,
   type CreditReport,
+  type PositionedItem,
 } from "@bank/parsers";
 import { computeScorecard, type Scorecard } from "@bank/funding-rules";
 import { renderBankPdf } from "@bank/pdf-renderer";
@@ -323,16 +326,20 @@ server.registerTool(
       });
     }
 
+    let posItems: PositionedItem[] | undefined;
+    if (args.platform !== "iiq" && cap.pdfPath && isFSNPdfFormat(cap.text)) {
+      try { posItems = await extractPdfPositionedItems(cap.pdfPath); } catch { /* fall back to text */ }
+    }
     let report: CreditReport;
     if (args.platform === "iiq") {
       report = parseIIQ(cap.text);
     } else if (args.platform === "smartcredit") {
       report = looksLikeSmartCredit3B(cap.text)
         ? parseSmartCredit(cap.text)
-        : parseFSNAny(cap.text);
+        : parseFSNAny(cap.text, posItems);
       report.platform = "smartcredit";
     } else {
-      report = parseFSNAny(cap.text);
+      report = parseFSNAny(cap.text, posItems);
     }
     if (args.platform === "freezecard") report.platform = "freezecard";
 
