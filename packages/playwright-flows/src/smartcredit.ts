@@ -449,7 +449,30 @@ async function tryPrintFlow(ctx: FlowContext): Promise<PrintResult> {
   }
 
   if (!clicked) {
-    return { captured: false, source: "smartcredit", text: "", reason: "print button not found" };
+    // Fallback: generate PDF directly from the current page
+    ctx.log("  -> Print button not found — falling back to page.pdf()");
+    try {
+      await page.emulateMedia({ media: "screen" });
+      const pdfPath = `${ctx.sandboxDir}/sc-page-pdf-${Date.now()}.pdf`;
+      await page.pdf({
+        path: pdfPath,
+        format: "Letter",
+        printBackground: true,
+        margin: { top: "0.4in", bottom: "0.4in", left: "0.4in", right: "0.4in" },
+      });
+      const text = await page.evaluate(() => document.body?.innerText || "");
+      if (text.length >= 200) {
+        return { captured: true, source: "smartcredit", text, pdfPath };
+      }
+      const fromPdf = await extractPdfText(pdfPath);
+      if (fromPdf.length > text.length) {
+        return { captured: true, source: "smartcredit", text: fromPdf, pdfPath };
+      }
+      return { captured: true, source: "smartcredit", text, pdfPath };
+    } catch (e) {
+      ctx.log(`  -> page.pdf() fallback failed: ${e}`);
+      return { captured: false, source: "smartcredit", text: "", reason: "print button not found and page.pdf() failed" };
+    }
   }
 
   await sleep(3000);

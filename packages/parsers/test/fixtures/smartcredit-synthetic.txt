@@ -1,0 +1,475 @@
+SmartCredit 3-Bureau Credit Report
+
+Dashboard
+Account History
+Inquiries
+Alerts
+
+Credit Scores
+
+TransUnion®
+Experian®
+Equifax®
+712
+706
+698
+
+Credit Report Date
+12/07/2026
+
+Total Accounts
+19
+19
+19
+Open Accounts
+12
+12
+12
+Closed Accounts
+7
+7
+7
+Total Balances
+$4,250.00
+$4,100.00
+$4,300.00
+Total Credit Limit
+$25,000.00
+$25,000.00
+$25,000.00
+Inquiries
+7
+7
+7
+
+Account History
+
+SAMPLE BANK NA
+Account Number
+****1234
+Account Type
+Revolving
+Account Status
+Current
+Date Opened
+03/15/2020
+Balance Owed
+$1,250.00
+High Balance
+$3,500.00
+Credit Limit
+$5,000.00
+Monthly Payment
+$35.00
+Payment Status
+Current
+Last Reported
+11/15/2026
+
+ACME FINANCIAL CORP
+Account Number
+****5678
+Account Type
+Installment
+Account Status
+Current
+Date Opened
+06/01/2019
+Balance Owed
+$8,400.00
+High Balance
+$15,000.00
+Monthly Payment
+$250.00
+Payment Status
+Current
+Last Reported
+11/20/2026
+Closed Date
+09/30/2025
+
+METRO CREDIT UNION
+Account Number
+****9012
+Account Type
+Revolving
+Account Status
+Current
+Date Opened
+01/10/2021
+Balance Owed
+$500.00
+High Balance
+$2,000.00
+Credit Limit
+$3,000.00
+Monthly Payment
+$25.00
+Payment Status
+Current
+Last Reported
+11/01/2026
+
+FIRST NATIONAL LENDING
+Account Number
+****3456
+Account Type
+Installment
+Account Status
+Current
+Date Opened
+08/22/2018
+Balance Owed
+$0.00
+High Balance
+$12,000.00
+Monthly Payment
+$0.00
+Payment Status
+Current
+Last Reported
+10/15/2026
+Closed Date
+07/01/2024
+
+PACIFIC AUTO FINANCE
+Account Number
+****7890
+Account Type
+Installment
+Account Status
+Current
+Date Opened
+11/05/2022
+Balance Owed
+$14,200.00
+High Balance
+$22,000.00
+Monthly Payment
+$380.00
+Payment Status
+Current
+Last Reported
+11/25/2026
+
+WESTERN SAVINGS BANK
+Account Number
+****2345
+Account Type
+Revolving
+Account Status
+Current
+Date Opened
+04/18/2020
+Balance Owed
+$750.00
+High Balance
+$1,500.00
+Credit Limit
+$4,000.00
+Monthly Payment
+$25.00
+Payment Status
+Current
+Last Reported
+11/10/2026
+
+EAGLE CREDIT SERVICES
+Account Number
+****6789
+Account Type
+Revolving
+Account Status
+Current
+Date Opened
+09/01/2021
+Balance Owed
+$200.00
+High Balance
+$800.00
+Credit Limit
+$2,500.00
+Monthly Payment
+$25.00
+Payment Status
+Current
+Last Reported
+11/05/2026
+
+SUMMIT MORTGAGE CO
+Account Number
+****0123
+Account Type
+Installment
+Account Status
+Current
+Date Opened
+02/14/2017
+Balance Owed
+$185,000.00
+High Balance
+$220,000.00
+Monthly Payment
+$1,450.00
+Payment Status
+Current
+Last Reported
+11/20/2026
+
+RIVERDALE FINANCE
+Account Number
+****4567
+Account Type
+Installment
+Account Status
+Current
+Date Opened
+07/30/2023
+Balance Owed
+$3,200.00
+High Balance
+$5,000.00
+Monthly Payment
+$150.00
+Payment Status
+Current
+Last Reported
+11/15/2026
+
+COASTAL CREDIT CORP
+Account Number
+****8901
+Account Type
+Revolving
+Account Status
+Current
+Date Opened
+12/01/2020
+Balance Owed
+$1,100.00
+High Balance
+$2,500.00
+Credit Limit
+$6,000.00
+Monthly Payment
+$35.00
+Payment Status
+Current
+Last Reported
+11/18/2026
+
+PIONEER FEDERAL CU
+Account Number
+****2346
+Account Type
+Revolving
+Account Status
+Current
+Date Opened
+05/15/2019
+Balance Owed
+$0.00
+High Balance
+$1,200.00
+Credit Limit
+$3,500.00
+Monthly Payment
+$0.00
+Payment Status
+Current
+Last Reported
+10/01/2026
+Closed Date
+03/15/2025
+
+VALLEY NATIONAL BANK
+Account Number
+****5679
+Account Type
+Installment
+Account Status
+Current
+Date Opened
+10/10/2022
+Balance Owed
+$6,800.00
+High Balance
+$10,000.00
+Monthly Payment
+$200.00
+Payment Status
+Current
+Last Reported
+11/22/2026
+
+APEX MEDICAL GROUP
+Account Number
+****9013
+Account Type
+Collection
+Account Status
+Collection
+Date Opened
+03/01/2024
+Balance Owed
+$450.00
+High Balance
+$450.00
+Monthly Payment
+$0.00
+Payment Status
+Collection
+Last Reported
+09/01/2026
+
+HERITAGE FINANCIAL
+Account Number
+****3457
+Account Type
+Revolving
+Account Status
+Current
+Date Opened
+08/05/2020
+Balance Owed
+$300.00
+High Balance
+$900.00
+Credit Limit
+$2,000.00
+Monthly Payment
+$25.00
+Payment Status
+Current
+Last Reported
+11/12/2026
+
+LANDMARK AUTO LOANS
+Account Number
+****7891
+Account Type
+Installment
+Account Status
+Current
+Date Opened
+01/20/2021
+Balance Owed
+$0.00
+High Balance
+$18,000.00
+Monthly Payment
+$0.00
+Payment Status
+Current
+Last Reported
+06/30/2026
+Closed Date
+06/30/2026
+
+CENTRAL STATES BANK
+Account Number
+****1235
+Account Type
+Revolving
+Account Status
+Current
+Date Opened
+06/12/2022
+Balance Owed
+$2,100.00
+High Balance
+$3,000.00
+Credit Limit
+$5,000.00
+Monthly Payment
+$65.00
+Payment Status
+Current
+Last Reported
+11/08/2026
+
+FREEDOM CREDIT INC
+Account Number
+****5670
+Account Type
+Installment
+Account Status
+Late 30 Days
+Date Opened
+04/01/2023
+Balance Owed
+$4,500.00
+High Balance
+$7,500.00
+Monthly Payment
+$175.00
+Past Due
+$175.00
+Payment Status
+Late 30 Days
+Last Reported
+11/25/2026
+
+REPUBLIC LENDING
+Account Number
+****9014
+Account Type
+Revolving
+Account Status
+Current
+Date Opened
+11/15/2021
+Balance Owed
+$650.00
+High Balance
+$1,800.00
+Credit Limit
+$4,000.00
+Monthly Payment
+$25.00
+Payment Status
+Current
+Last Reported
+11/20/2026
+
+CONTINENTAL SERVICES
+Account Number
+****3458
+Account Type
+Installment
+Account Status
+Current
+Date Opened
+09/08/2020
+Balance Owed
+$0.00
+High Balance
+$6,000.00
+Monthly Payment
+$0.00
+Payment Status
+Current
+Last Reported
+08/15/2026
+Closed Date
+08/15/2026
+
+Inquiries
+
+TransUnion®
+SAMPLE BANK NA
+03/15/2026
+ACME FINANCIAL CORP
+01/10/2026
+METRO CREDIT UNION
+06/22/2026
+Experian®
+PACIFIC AUTO FINANCE
+04/05/2026
+WESTERN SAVINGS BANK
+02/18/2026
+Equifax®
+EAGLE CREDIT SERVICES
+05/01/2026
+SUMMIT MORTGAGE CO
+07/14/2026
