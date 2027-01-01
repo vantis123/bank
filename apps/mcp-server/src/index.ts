@@ -28,7 +28,7 @@ import {
 } from "@bank/parsers";
 import { computeScorecard, type Scorecard } from "@bank/funding-rules";
 import { renderBankPdf } from "@bank/pdf-renderer";
-import { captureFSN, captureIIQ } from "@bank/playwright-flows";
+import { captureFSN, captureIIQ, captureSmartCredit, captureFreezeCard } from "@bank/playwright-flows";
 
 const server = new McpServer(
   {
@@ -38,7 +38,7 @@ const server = new McpServer(
   {
     instructions:
       "Bank is Arvantis Tech's funding-intelligence agent. It logs into a client's " +
-      "MyFreeScoreNow or IdentityIQ account, pulls their full 3-bureau credit report, " +
+      "MyFreeScoreNow, IdentityIQ, SmartCredit, or FreezeCard account, pulls their full 3-bureau credit report, " +
       "grades it against 9 funding-underwriter criteria, and renders a luxury PDF " +
       "with a clear verdict (Refer to Credit Repair / Qualified $30K-$75K / Ideal $75K+).\n\n" +
       "FOR TYPICAL USER REQUESTS like 'run a Bank report for client X' or 'pull funding " +
@@ -70,13 +70,13 @@ server.registerTool(
       "scrapes the credit report. Returns the raw text + diagnostic info. " +
       "Pipe the text into bank_parse next.",
     inputSchema: {
-      platform: z.enum(["fsn", "iiq"]).describe("Which monitoring service the user is on"),
+      platform: z.enum(["fsn", "iiq", "smartcredit", "freezecard"]).describe("Which monitoring service the user is on: fsn=MyFreeScoreNow, iiq=IdentityIQ, smartcredit=SmartCredit, freezecard=FreezeCard"),
       username: z.string().describe("Login email or username"),
       password: z.string().describe("Login password"),
       last4: z
         .string()
         .optional()
-        .describe("Last 4 of SSN — required for IIQ security challenge, ignored for FSN"),
+        .describe("Last 4 of SSN — required for IIQ security challenge, ignored for other platforms"),
       headed: z
         .boolean()
         .default(true)
@@ -91,7 +91,8 @@ server.registerTool(
     const sandboxDir = args.sandboxDir ?? DEFAULT_SANDBOX;
     await mkdir(sandboxDir, { recursive: true });
 
-    const fn = args.platform === "fsn" ? captureFSN : captureIIQ;
+    const captureFns: Record<string, typeof captureFSN> = { fsn: captureFSN, iiq: captureIIQ, smartcredit: captureSmartCredit, freezecard: captureFreezeCard };
+    const fn = captureFns[args.platform] ?? captureFSN;
     const result = await fn({
       username: args.username,
       password: args.password,
@@ -137,14 +138,16 @@ server.registerTool(
     inputSchema: {
       text: z.string().describe("Raw report text"),
       platform: z
-        .enum(["fsn", "iiq", "auto"])
+        .enum(["fsn", "iiq", "smartcredit", "freezecard", "auto"])
         .default("auto")
-        .describe("Force a parser, or auto-detect"),
+        .describe("Force a parser, or auto-detect. smartcredit and freezecard use the FSN parser (same ConsumerDirect engine)"),
     },
   },
   async (args) => {
     const platform = args.platform === "auto" ? detectPlatform(args.text) : args.platform;
     const report = platform === "iiq" ? parseIIQ(args.text) : parseFSNAny(args.text);
+    if (platform === "smartcredit") report.platform = "smartcredit";
+    if (platform === "freezecard") report.platform = "freezecard";
     return jsonResult(report);
   }
 );
@@ -246,9 +249,9 @@ server.registerTool(
       "Opens a real browser window during capture (headed=true by default).",
     inputSchema: {
       platform: z
-        .enum(["fsn", "iiq"])
+        .enum(["fsn", "iiq", "smartcredit", "freezecard"])
         .describe(
-          "Which credit-monitoring service the client uses. 'fsn' = MyFreeScoreNow, 'iiq' = IdentityIQ."
+          "Which credit-monitoring service the client uses. 'fsn' = MyFreeScoreNow, 'iiq' = IdentityIQ, 'smartcredit' = SmartCredit, 'freezecard' = FreezeCard."
         ),
       username: z.string().describe("Client's login email or username for the monitoring service"),
       password: z.string().describe("Client's login password for the monitoring service"),
@@ -288,8 +291,9 @@ server.registerTool(
     await mkdir(sandboxDir, { recursive: true });
     await mkdir(DEFAULT_OUT, { recursive: true });
 
-    const captureFn = args.platform === "fsn" ? captureFSN : captureIIQ;
-    const cap = await captureFn({
+    const captureFns2: Record<string, typeof captureFSN> = { fsn: captureFSN, iiq: captureIIQ, smartcredit: captureSmartCredit, freezecard: captureFreezeCard };
+    const captureFn2 = captureFns2[args.platform] ?? captureFSN;
+    const cap = await captureFn2({
       username: args.username,
       password: args.password,
       last4: args.last4,
@@ -307,6 +311,8 @@ server.registerTool(
 
     const report =
       args.platform === "iiq" ? parseIIQ(cap.text) : parseFSNAny(cap.text);
+    if (args.platform === "smartcredit") report.platform = "smartcredit";
+    if (args.platform === "freezecard") report.platform = "freezecard";
     const scorecard = computeScorecard(report);
     const outPath =
       args.outputPath ??
@@ -348,8 +354,10 @@ function jsonResult(obj: unknown) {
   };
 }
 
-function detectPlatform(text: string): "fsn" | "iiq" {
+function detectPlatform(text: string): "fsn" | "iiq" | "smartcredit" | "freezecard" {
   if (/IdentityIQ|identityiq\.com/i.test(text)) return "iiq";
+  if (/SmartCredit|smartcredit\.com/i.test(text)) return "smartcredit";
+  if (/FreezeCard|freezecard\.com/i.test(text)) return "freezecard";
   return "fsn";
 }
 

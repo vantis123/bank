@@ -11,6 +11,8 @@
 import { chromium } from "playwright";
 import { fsnLogin, fsnCaptureReport } from "./fsn.ts";
 import { iiqLogin, iiqCaptureReport } from "./iiq.ts";
+import { smartcreditLogin, smartcreditCaptureReport } from "./smartcredit.ts";
+import { freezecardLogin, freezecardCaptureReport } from "./freezecard.ts";
 import { defaultLogger, ensureSandbox } from "./util.ts";
 import type {
   CaptureOptions,
@@ -40,10 +42,24 @@ export async function captureIIQ(opts: CaptureOptions): Promise<CaptureResult> {
   });
 }
 
+export async function captureSmartCredit(opts: CaptureOptions): Promise<CaptureResult> {
+  return runFlow("smartcredit", opts, async (ctx) => {
+    await smartcreditLogin(ctx, opts.username, opts.password);
+    return smartcreditCaptureReport(ctx);
+  });
+}
+
+export async function captureFreezeCard(opts: CaptureOptions): Promise<CaptureResult> {
+  return runFlow("freezecard", opts, async (ctx) => {
+    await freezecardLogin(ctx, opts.username, opts.password);
+    return freezecardCaptureReport(ctx);
+  });
+}
+
 // ── plumbing ─────────────────────────────────────────────────────
 
 async function runFlow(
-  platform: "fsn" | "iiq",
+  platform: "fsn" | "iiq" | "smartcredit" | "freezecard",
   opts: CaptureOptions,
   fn: (ctx: FlowContext) => Promise<{ text: string; source: CaptureResult["source"]; pdfPath?: string }>
 ): Promise<CaptureResult> {
@@ -90,7 +106,7 @@ async function runFlow(
     return {
       ok: false,
       platform,
-      source: platform === "iiq" ? "iiq-credit-report" : "fsn-new",
+      source: platform === "iiq" ? "iiq-credit-report" : platform === "smartcredit" ? "smartcredit" : platform === "freezecard" ? "freezecard" : "fsn-new",
       text: "",
       screenshots: ctx.screenshots,
       warnings: ctx.warnings,

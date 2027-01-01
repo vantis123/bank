@@ -17,7 +17,7 @@ import { existsSync } from "node:fs";
 import { parseFSNAny, parseIIQ } from "@bank/parsers";
 import { computeScorecard } from "@bank/funding-rules";
 import { renderBankPdf } from "@bank/pdf-renderer";
-import { captureFSN, captureIIQ } from "@bank/playwright-flows";
+import { captureFSN, captureIIQ, captureSmartCredit, captureFreezeCard } from "@bank/playwright-flows";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = resolve(__dirname, "..", "public");
@@ -36,7 +36,7 @@ app.use(express.static(PUBLIC_DIR));
 app.use("/reports", express.static(REPORTS_DIR));
 
 interface RunBody {
-  platform: "fsn" | "iiq";
+  platform: "fsn" | "iiq" | "smartcredit" | "freezecard";
   username: string;
   password: string;
   last4?: string;
@@ -62,7 +62,8 @@ app.post("/api/run", async (req, res) => {
   await mkdir(REPORTS_DIR, { recursive: true });
 
   try {
-    const captureFn = body.platform === "fsn" ? captureFSN : captureIIQ;
+    const captureFns = { fsn: captureFSN, iiq: captureIIQ, smartcredit: captureSmartCredit, freezecard: captureFreezeCard };
+    const captureFn = captureFns[body.platform] ?? captureFSN;
     const cap = await captureFn({
       username: body.username,
       password: body.password,
@@ -83,6 +84,8 @@ app.post("/api/run", async (req, res) => {
 
     const report =
       body.platform === "iiq" ? parseIIQ(cap.text) : parseFSNAny(cap.text);
+    if (body.platform === "smartcredit") report.platform = "smartcredit";
+    if (body.platform === "freezecard") report.platform = "freezecard";
     const scorecard = computeScorecard(report);
 
     const fileName = `${slug(body.clientName)}-bank-report-${Date.now()}.pdf`;

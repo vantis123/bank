@@ -1,12 +1,12 @@
 /**
  * @bank/parsers — credit report text parsers.
  *
- * Two parsers covering all v1 platforms:
+ * Two parser families covering all supported platforms:
  *   - parseIIQ: IdentityIQ credit reports (PDF text via pdf-parse)
- *   - parseFSN: MyFreeScoreNow web-rendered reports (also handles SmartCredit
- *     since the new MFSN layout matches SC's)
+ *   - parseFSN / parseFSNAny: MyFreeScoreNow, SmartCredit, and FreezeCard
+ *     web-rendered reports (all use the same ConsumerDirect layout)
  *
- * Both return the same typed CreditReport shape.
+ * All return the same typed CreditReport shape.
  */
 
 import type { CreditReport } from "./types.ts";

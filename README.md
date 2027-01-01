@@ -4,7 +4,7 @@
 
 **The funding intelligence agent for credit professionals.**
 
-Logs into MyFreeScoreNow or IdentityIQ. Pulls the report. Grades it against 9 funding-underwriter criteria. Returns a luxury PDF with a clear verdict — *Refer to Credit Repair*, *Qualified $30K-$75K*, or *Ideal $75K+*.
+Logs into MyFreeScoreNow, IdentityIQ, FreezeCard, or SmartCredit. Pulls the report. Grades it against 9 funding-underwriter criteria. Returns a luxury PDF with a clear verdict — *Refer to Credit Repair*, *Qualified $30K-$75K*, or *Ideal $75K+*.
 
 [![Bank dashboard](docs/screenshots/dashboard-form.png)](docs/screenshots/dashboard-form.png)
 
@@ -22,6 +22,17 @@ Most credit pros eyeball a credit report and guess at funding eligibility. That 
 - Per-bureau grading (because lenders use the lowest score)
 - Verdict + funding range you can defend to a client on the call
 - Luxury PDF you hand over instead of a screenshot
+
+### Supported platforms
+
+| Platform | Dashboard value | MCP value | Notes |
+|---|---|---|---|
+| MyFreeScoreNow | `fsn` | `fsn` | Both new (app.*) and legacy (member.*) sites |
+| IdentityIQ | `iiq` | `iiq` | Requires last 4 SSN for security challenge |
+| FreezeCard | `freezecard` | `freezecard` | Same ConsumerDirect engine as FSN |
+| SmartCredit | `smartcredit` | `smartcredit` | Same ConsumerDirect engine as FSN |
+
+All four platforms produce the same typed `CreditReport`, score against the same 9 criteria, and render the same branded PDF.
 
 Two ways to use it. **Same engine.** Pick the door that fits how you work.
 
@@ -88,13 +99,15 @@ Bank exposes 5 tools any MCP-compatible AI client can call. Add this to your `~/
 Restart your AI client. Then prompt:
 
 > *"Run a Bank report for John Smith. He's on MyFreeScoreNow, login is john@email.com, password is hunter2."*
+>
+> Also works with IdentityIQ, FreezeCard, and SmartCredit — just name the platform in your prompt.
 
 Claude calls `bank_run_full` automatically. ~60 seconds later it responds with the verdict + a path to the PDF.
 
 | Tool | What it does |
 |---|---|
-| `bank_capture` | Login + scrape FSN/IIQ → raw report text |
-| `bank_parse` | Text → typed CreditReport JSON (auto-detects 4 FSN formats + IIQ) |
+| `bank_capture` | Login + scrape FSN/IIQ/FreezeCard/SmartCredit → raw report text |
+| `bank_parse` | Text → typed CreditReport JSON (auto-detects FSN/IIQ/SmartCredit/FreezeCard) |
 | `bank_score` | CreditReport → Scorecard with 9-criterion verdict |
 | `bank_render` | CreditReport + Scorecard + client info → luxury PDF |
 | `bank_run_full` | One call: capture → parse → score → render |
@@ -133,8 +146,8 @@ bank/
 │   ├── dashboard/         Local Express + vanilla web UI
 │   └── mcp-server/        MCP stdio server (5 tools)
 ├── packages/
-│   ├── parsers/           4 FSN formats + IIQ → typed CreditReport
-│   ├── playwright-flows/  Login + capture (headed by default)
+│   ├── parsers/           FSN/IIQ/SmartCredit/FreezeCard → typed CreditReport
+│   ├── playwright-flows/  Login + capture for all 4 platforms (headed by default)
 │   ├── funding-rules/     9-criterion scorecard engine
 │   └── pdf-renderer/      Luxury Arvantis-branded PDF
 ├── INSTALL.md             Tester-friendly install guide
