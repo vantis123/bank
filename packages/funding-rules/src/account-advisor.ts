@@ -143,6 +143,26 @@ function classifyType(a: Account): TradelineType {
     if (combined.includes("INSTALLMENT"))
       return "installment";
   }
+
+  const creditor = a.creditor.toUpperCase();
+  const cat = String(a.category ?? "").toUpperCase();
+  if (creditor.includes("CARD") || creditor.includes("VISA") || creditor.includes("MASTERCARD") ||
+      creditor.includes("AMEX") || creditor.includes("DISCOVER") || cat === "REVOLVING")
+    return "revolving";
+  if (creditor.includes("AUTO") || creditor.includes("VEHICLE") || creditor.includes("MOTOR") ||
+      creditor.includes("CAR "))
+    return "auto";
+  if (creditor.includes("MORTGAGE") || creditor.includes("HOME LOAN"))
+    return "mortgage";
+  if (creditor.includes("STUDENT") || creditor.includes("EDUCATION") || creditor.includes("NAVIENT") ||
+      creditor.includes("SALLIE") || creditor.includes("NELNET"))
+    return "student";
+
+  for (const b of BUREAUS) {
+    const d = a.bureaus[b];
+    if (d?.creditLimit && d.creditLimit > 0) return "revolving";
+  }
+
   return "other";
 }
 
@@ -184,14 +204,27 @@ function classifyAccount(a: Account): ClassifiedAccount {
           hasLatePayments = true;
       }
     }
+    const ps = (d.paymentStatus ?? "").toUpperCase();
+    if (/\b(LATE|30\s*DAYS|60\s*DAYS|90\s*DAYS|120\s*DAYS|150\s*DAYS|180\s*DAYS|PAST\s*DUE)\b/.test(ps))
+      hasLatePayments = true;
   }
 
   if (a.category === "current") isOpen = true;
   if (a.category === "closed") isOpen = false;
 
+  const catStr = String(a.category ?? "");
+  if (/^late\d+$/.test(catStr)) hasLatePayments = true;
+
   let utilization: number | null = null;
-  if (highestLimit && highestLimit > 0 && highestBalance !== null) {
-    utilization = Math.round((highestBalance / highestLimit) * 100);
+  for (const b of BUREAUS) {
+    const d = a.bureaus[b];
+    if (!d) continue;
+    const lim = d.creditLimit;
+    const bal = d.balance;
+    if (lim && lim > 0 && bal != null) {
+      const pct = Math.round((bal / lim) * 100);
+      if (utilization === null || pct > utilization) utilization = pct;
+    }
   }
 
   return {
@@ -467,7 +500,18 @@ function buildSummary(
 // ── Helpers ───────────────────────────────────────────────────────
 
 function monthsSince(dateStr: string): number | null {
-  const d = new Date(dateStr);
+  let d = new Date(dateStr);
+  if (isNaN(d.getTime())) {
+    const mmYyyy = dateStr.match(/^(\d{1,2})[/\-](\d{4})$/);
+    if (mmYyyy) {
+      d = new Date(Number(mmYyyy[2]), Number(mmYyyy[1]) - 1, 1);
+    } else {
+      const monYyyy = dateStr.match(/^([A-Za-z]+)\s+(\d{4})$/);
+      if (monYyyy) {
+        d = new Date(`${monYyyy[1]} 1, ${monYyyy[2]}`);
+      }
+    }
+  }
   if (isNaN(d.getTime())) return null;
   const now = new Date();
   return (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());

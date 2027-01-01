@@ -227,10 +227,40 @@ function openAccountsCriterion(report: CreditReport): CriterionGrade {
   };
 }
 
+function computeAvgAgeFromAccounts(report: CreditReport, bureau: Bureau): number | null {
+  const now = new Date();
+  const ages: number[] = [];
+  for (const a of report.accounts) {
+    const d = a.bureaus[bureau];
+    if (!d?.dateOpened) continue;
+    const opened = parseLooseDate(d.dateOpened);
+    if (!opened) continue;
+    const months = (now.getFullYear() - opened.getFullYear()) * 12 + (now.getMonth() - opened.getMonth());
+    if (months >= 0) ages.push(months);
+  }
+  return ages.length > 0 ? Math.round(ages.reduce((s, a) => s + a, 0) / ages.length) : null;
+}
+
+function parseLooseDate(dateStr: string): Date | null {
+  let d = new Date(dateStr);
+  if (!isNaN(d.getTime())) return d;
+  const mmYyyy = dateStr.match(/^(\d{1,2})[/\-](\d{4})$/);
+  if (mmYyyy) return new Date(Number(mmYyyy[2]), Number(mmYyyy[1]) - 1, 1);
+  const monYyyy = dateStr.match(/^([A-Za-z]+)\s+(\d{4})$/);
+  if (monYyyy) {
+    d = new Date(`${monYyyy[1]} 1, ${monYyyy[2]}`);
+    if (!isNaN(d.getTime())) return d;
+  }
+  return null;
+}
+
 function accountAgeCriterion(report: CreditReport): CriterionGrade {
   const bureaus = mapBureaus((b) => {
-    const months = report.summary[b]?.averageAgeMonths;
-    if (months === undefined || months === null) return { value: "—", status: "unknown" };
+    let months = report.summary[b]?.averageAgeMonths;
+    if (months === undefined || months === null) {
+      months = computeAvgAgeFromAccounts(report, b);
+    }
+    if (months === null) return { value: "—", status: "unknown" };
     const display = formatMonths(months);
     return {
       value: display,

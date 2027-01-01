@@ -241,9 +241,11 @@ server.registerTool(
     const outPath =
       args.outputPath ?? resolve(outDir, `${slug(args.clientName)}-bank-report.pdf`);
 
+    const advisor = analyzeAccounts(args.report as CreditReport);
     await renderBankPdf({
       report: args.report as CreditReport,
       scorecard: args.scorecard as Scorecard,
+      advisor,
       client: {
         name: args.clientName,
         preparer: args.preparer ?? process.env.BANK_PREPARER ?? "Your Name",
@@ -394,8 +396,9 @@ server.registerTool(
       captureSource: cap.source,
       captureWarnings: cap.warnings,
       accountAdvisor: {
-        metCount: advisor.metCount,
+        presentCount: advisor.presentCount,
         totalCount: advisor.totalCount,
+        builders: advisor.builders,
         recommendations: advisor.recommendations,
         summary: advisor.summary,
       },
