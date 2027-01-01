@@ -23,6 +23,9 @@ export type { PositionedItem } from "./fsn-pdf.ts";
 export { extractPdfPositionedItems } from "./pdf-positioned.ts";
 export { parseSmartCredit, looksLikeSmartCredit3B } from "./smartcredit.ts";
 
+// shared helpers
+export { isNegativeCategory, categorizeBureau, normalizeReportName, normalizeForCompare } from "./shared.ts";
+
 /**
  * Auto-pick FSN parser variant. Bank handles three FSN formats:
  *   - Print-button downloaded PDF ("Three Bureau Credit Report")
