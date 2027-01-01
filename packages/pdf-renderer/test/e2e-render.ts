@@ -127,7 +127,7 @@ function guessPlatform(p: string): "fsn" | "iiq" | "smartcredit" {
 
 function guessName(p: string): string {
   const b = basename(p, ".txt");
-  // patterns: fsn-sample, iiq-hannah, fsn-nathaniel-altman-<ts>
+  // patterns: fsn-sample, iiq-client, fsn-firstname-lastname-<ts>
   const cleaned = b.replace(/^(fsn|iiq)[-_]/i, "").replace(/[-_]?\d{6,}$/, "");
   return cleaned
     .split(/[-_]/)
