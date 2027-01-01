@@ -46,7 +46,7 @@ Bank reads your real credit report. Sign up for a MyFreeScoreNow account to get 
 
 → **[Get your 3-bureau report for $1](https://app.myfreescorenow.com/enroll/C01B5894)**
 
-*$1 for the 7-day trial, then $40.95/mo. Cancel anytime by phone.*
+*$1 for the 7-day trial, then $40.95/mo. Cancel anytime by phone. Affiliate link — we may earn a commission at no extra cost to you.*
 
 Already have a MyFreeScoreNow, IdentityIQ, SmartCredit, or FreezeCard account? Skip this step — Bank works with all of them.
 
